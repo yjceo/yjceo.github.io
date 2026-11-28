@@ -443,6 +443,17 @@ body.app #yceo-mo{top:0!important}
 #yceo-m .events{display:grid;gap:14px}
 #yceo-m .event{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
 #yceo-m .event.past{opacity:.75}
+#yceo-m .event.now{border:2px solid #2c7a4b;box-shadow:0 6px 18px rgba(44,122,75,.12)}
+#yceo-m .dday{display:inline-block;background:#2c7a4b;color:#fff;border-radius:999px;padding:1px 10px;font-size:13px;font-weight:900;margin-left:6px;vertical-align:3px;line-height:1.6}
+#yceo-m .ev-rows{display:grid;gap:8px}
+#yceo-m .ev-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;width:100%;text-align:left;background:#fff!important;border:1px solid var(--line)!important;border-radius:10px;padding:12px 16px!important;font-size:15px!important;color:#162120!important;cursor:pointer;line-height:1.5}
+#yceo-m .ev-row:hover{border-color:#2c7a4b!important}
+#yceo-m .ev-row .d{color:var(--muted);min-width:118px}
+#yceo-m .ev-row b{font-weight:700}
+#yceo-m .ev-row .mt{color:var(--muted);font-size:14px}
+#yceo-m .ev-row .car{margin-left:auto;color:#56635f;font-size:13px;font-weight:700;border:1px solid var(--line);border-radius:999px;padding:2px 12px;white-space:nowrap;background:#fff}
+#yceo-m .ev-row:hover .car{border-color:#2f8a4a;color:#2f8a4a}
+#yceo-m .ev-row.past{background:#fafbfa!important}#yceo-m .ev-row.past b{color:var(--muted)}
 #yceo-m .ev-main{display:grid;grid-template-columns:92px 1fr auto;gap:18px;padding:18px;align-items:start}
 #yceo-m .date{text-align:center;border-right:1px solid var(--line);padding-right:16px}
 #yceo-m .date .m,#yceo-m .date .w{font-size:13px;color:var(--muted)}
@@ -460,6 +471,28 @@ body.app #yceo-mo{top:0!important}
 #yceo-m .counts button{display:flex;justify-content:space-between;gap:10px;background:var(--ground)!important;border:1px solid var(--line)!important;border-radius:8px;padding:6px 12px!important;font-size:14px!important;color:#162120!important;cursor:pointer}
 #yceo-m .counts button b{font-size:16px}
 #yceo-m .counts button:hover{border-color:#2f8a4a!important}
+#yceo-m .ev-foldbar{grid-column:1/-1;text-align:center}
+#yceo-m .ev-fold{background:#fff!important;border:1px solid var(--line)!important;border-radius:999px;padding:6px 22px!important;font-size:14px!important;font-weight:700;color:#56635f!important;cursor:pointer}
+#yceo-m .ev-fold:hover{border-color:#2f8a4a!important;color:#2f8a4a!important}
+/* 모임 카드: 세 칸 높이 맞춤 */
+#yceo-m .ev-main{align-items:stretch}
+#yceo-m .ev-main>.date{display:flex;flex-direction:column;justify-content:center}
+#yceo-m .ev-main>div:nth-child(2){align-self:center}
+#yceo-m .date .m{font-size:15px;font-weight:700;white-space:nowrap;letter-spacing:.02em}
+#yceo-m .counts{grid-auto-rows:1fr;align-content:stretch}
+#yceo-m .counts button{align-items:center}
+/* 인원 칸 색: 참석·불참·미정 버튼과 같은 색 */
+#yceo-m .counts button.yes{background:#e2f2e7!important;border-color:#bfe0c9!important;color:#2c7a4b!important}
+#yceo-m .counts button.no{background:#f9e2df!important;border-color:#efc3bd!important;color:#b03a2e!important}
+#yceo-m .counts button.maybe{background:#fbefd6!important;border-color:#ecd5a4!important;color:#9a630d!important}
+/* 이번 모임: 참석 안내 말풍선 */
+#yceo-m .event.now .ev-main{grid-template-columns:92px auto 1fr auto}
+#yceo-m .nudge{align-self:center;justify-self:center;max-width:300px;text-align:center;background:#f4f8f5;border:1px dashed #9cc9aa;border-radius:14px;padding:12px 18px;font-size:15px;line-height:1.55;color:#173c3e;font-weight:500}
+#yceo-m .nudge b{color:#2c7a4b;font-weight:900}
+#yceo-m .lock-note{margin-top:8px;font-size:14px;color:#56635f;background:#f4f6f5;border:1px solid var(--line);border-radius:8px;padding:6px 12px;display:inline-block}
+#yceo-m .lock-note b{color:#173c3e}
+#yceo-m .nudge.done{background:#e2f2e7;border-style:solid;border-color:#bfe0c9}
+@media (max-width:700px){#yceo-m .event.now .ev-main{grid-template-columns:66px 1fr}#yceo-m .nudge{grid-column:1/-1;max-width:none;justify-self:stretch;padding:10px 14px;font-size:14px}}
 #yceo-m .ev-detail{border-top:1px solid var(--line);background:var(--ground);padding:18px;display:grid;grid-template-columns:1fr 1fr;gap:18px}
 #yceo-m .ev-detail h4{font-size:14px;color:var(--muted);margin:0 0 8px}
 #yceo-m .ev-detail .box{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;min-height:70px;white-space:pre-wrap}
@@ -483,9 +516,20 @@ body.app #yceo-mo{top:0!important}
 #yceo-mv .nametag small{display:block;font-size:12px;color:var(--muted)}
 #yceo-mv .nametag b{display:block;font-size:21px;font-weight:900}
 #yceo-mv .nametag span{font-size:14px}
+#yceo-mv .rl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+#yceo-mv .rl-col{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+#yceo-mv .rl-col h3{margin:0;padding:10px 14px;font-size:16px;font-weight:900;display:flex;justify-content:space-between;align-items:center;background:var(--ground)}
+#yceo-mv .rl-col.yes h3{color:#2c7a4b}#yceo-mv .rl-col.no h3{color:#b03a2e}#yceo-mv .rl-col.maybe h3{color:#9a630d}
+#yceo-mv .rl-col.yes.on{border-color:#2c7a4b}#yceo-mv .rl-col.no.on{border-color:#b03a2e}#yceo-mv .rl-col.maybe.on{border-color:#9a630d}
+#yceo-mv .rl-col ol{list-style:none;margin:0;padding:0;max-height:60vh;overflow-y:auto}
+#yceo-mv .rl-col li{display:flex;justify-content:space-between;gap:10px;padding:8px 14px;border-top:1px solid var(--line);font-size:15px;line-height:1.4}
+#yceo-mv .rl-col li .co{color:var(--muted);min-width:0;overflow-wrap:anywhere}
+#yceo-mv .rl-col li .nm{font-weight:700;white-space:nowrap}
+#yceo-mv .rl-col .none{margin:0;padding:12px 14px;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+@media (max-width:640px){#yceo-mv .rl{grid-template-columns:1fr}}
 #yceo-flash{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147483200;background:#0e2a2c;color:#f1f6f4;padding:12px 20px;border-radius:999px;font:500 15px "Noto Sans KR",sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:calc(100% - 32px);text-align:center}
 #yceo-flash[hidden]{display:none!important}
-@media (max-width:700px){#yceo-m .ev-main{grid-template-columns:66px 1fr}#yceo-m .counts{grid-column:1/-1;grid-template-columns:repeat(3,1fr);min-width:0}#yceo-m .date{padding-right:8px}#yceo-m .ev-detail{grid-template-columns:1fr}#yceo-m .summary{grid-template-columns:1fr}}
+@media (max-width:700px){#yceo-m .ev-main{grid-template-columns:66px 1fr}#yceo-m .counts{grid-column:1/-1;grid-template-columns:repeat(3,1fr);min-width:0}#yceo-m .counts button{white-space:nowrap;align-items:center;gap:4px;padding:8px 10px!important}#yceo-m .counts button b{white-space:nowrap;font-size:15px}#yceo-m .date{padding-right:8px}#yceo-m .ev-detail{grid-template-columns:1fr}#yceo-m .summary{grid-template-columns:1fr}}
 
 /* 관리자 수정 */
 #yceo .y-person span:empty{display:none}
@@ -2484,12 +2528,14 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       .then(r => r.json()).catch(() => ({ ok:false, error:'서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.' }));
     return p.then(res => { if (res && res.relogin) logout(res.error); return res || { ok:false, error:'응답이 없습니다.' }; });
   }
-  function logout(msg){ tok = null; role = null; D = null; area = ''; ss.set('yceo_area', null); ss.set('yceo_tok', null); ss.set('yceo_role', null); if (onRole) onRole(null); render(); if (msg) { const m = $('#m-msg'); if (m) m.textContent = msg; } }
+  function logout(msg){ tok = null; role = null; D = null; area = ''; ss.set('yceo_area', null); ss.set('yceo_tok', null); ss.set('yceo_role', null); ss.set('yceo_D', null); if (onRole) onRole(null); render(); if (msg) { const m = $('#m-msg'); if (m) m.textContent = msg; } }
+  function keepD(){ try { if (D) sessionStorage.setItem('yceo_D', JSON.stringify(D)); } catch (x) {} }
   function load(keep){
+    if (!keep && !D) { try { const c = JSON.parse(sessionStorage.getItem('yceo_D') || 'null'); if (c && c.ok) { D = c; role = c.role || role; render(); keep = true; } } catch (x) {} }
     if (!keep) $('#m-main').innerHTML = '<div class="empty"><b>불러오는 중…</b></div>';
     return call({ action:'data' }).then(res => {
       if (!res.ok) { if (!tok) return; $('#m-main').innerHTML = '<div class="empty"><b>불러오지 못했습니다</b>' + esc(res.error) + '</div>'; return; }
-      D = res; role = res.role; ss.set('yceo_role', role); render();
+      D = res; role = res.role; ss.set('yceo_role', role); keepD(); render();
     });
   }
 
@@ -2702,12 +2748,16 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   function flash(t){ let f = document.getElementById('yceo-flash'); if (!f) { f = document.createElement('div'); f.id = 'yceo-flash'; document.body.appendChild(f); } f.textContent = t; f.hidden = false; clearTimeout(flashT); flashT = setTimeout(() => f.hidden = true, 3500); }
   const alertBox = t => flash(t);
 
-  /* 명찰 명단 */
+  /* 모임 응답 명단 (참석 · 불참 · 미정 한눈에) */
   function showList(key, st, title){
-    const lab = { yes:'참석 예정', no:'불참', maybe:'미정' }[st];
-    const rs = (D.rsvps || []).filter(r => r.event === key && r.status === st).sort((a,b) => String(a.company).localeCompare(String(b.company), 'ko'));
-    openV(top(esc(title) + ' · ' + lab + ' ' + rs.length + '명', st === 'yes' ? '명찰 준비용 명단입니다. 회사명 순으로 정렬했습니다.' : '응답한 회원 명단입니다.')
-      + (rs.length ? '<div class="tags">' + rs.map(r => '<div class="nametag"><small>여주시기업인협의회</small><b>' + esc(r.name) + '</b><span>' + esc(r.company) + '</span></div>').join('') + '</div>' : '<div class="loading">아직 ' + lab + ' 응답이 없습니다.</div>'));
+    const all = (D.rsvps || []).filter(r => r.event === key);
+    const G = [['yes','참석'],['no','불참'],['maybe','미정']];
+    const col = g => {
+      const rs = all.filter(r => r.status === g[0]).sort((x,y) => String(x.company).localeCompare(String(y.company), 'ko'));
+      return '<section class="rl-col ' + g[0] + (g[0] === st ? ' on' : '') + '"><h3>' + g[1] + '<b>' + rs.length + '명</b></h3>'
+        + (rs.length ? '<ol>' + rs.map(r => '<li><span class="co">' + esc(r.company || '-') + '</span><span class="nm">' + esc(r.name) + '</span></li>').join('') + '</ol>' : '<p class="none">없음</p>') + '</section>';
+    };
+    openV(top(esc(title) + ' 응답 현황', '') + '<div class="rl">' + G.map(col).join('') + '</div>');
   }
   /* 게시판 */
   function showPost(p){
@@ -2780,9 +2830,9 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       const ph = $('#m-ph').value.trim(), pw = $('#m-key').value;
       const m = $('#m-msg'); if (!pw) { m.textContent = '비밀번호를 입력하세요.'; return; }
       m.style.color = 'var(--muted)'; m.textContent = '확인하는 중…';
-      call({ action:'login', phone:ph, pw }).then(r => {
+      call({ action:'login', phone:ph, pw, withData:true }).then(r => {
         m.style.color = ''; if (!r.ok) { m.textContent = r.error || '로그인하지 못했습니다.'; return; }
-        tok = r.token; role = r.role; ss.set('yceo_tok', tok); ss.set('yceo_role', role); if (onRole) onRole(role, tok); load();
+        tok = r.token; role = r.role; ss.set('yceo_tok', tok); ss.set('yceo_role', role); if (onRole) onRole(role, tok); if (r.data && r.data.ok) { D = r.data; role = D.role || role; ss.set('yceo_role', role); keepD(); render(); } else load();
       });
     };
     $('#m-go').addEventListener('click', go);
@@ -3044,29 +3094,45 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     const rs = (D.rsvps || []).filter(r => r.event === key), c = s => rs.filter(r => r.status === s).length;
     const mine = (rs.find(r => r.row === D.me.row) || {}).status || '';
     const btns = past || !D.me.row ? '' : '<div class="rsvp" data-ev="' + key + '">' + [['yes',labels[0]],['no',labels[1]],['maybe',labels[2]]].map(x => '<button type="button" class="' + x[0] + '" data-v="' + x[0] + '" aria-pressed="' + (mine === x[0]) + '">' + x[1] + '</button>').join('') + '</div>';
-    const counts = '<div class="counts">' + [['yes',labels[0] + ' 예정'],['no',labels[1]],['maybe',labels[2]]].map(x => '<button type="button" data-list="' + key + '|' + x[0] + '">' + x[1] + '<b>' + c(x[0]) + '명</b></button>').join('') + '</div>';
+    const counts = '<div class="counts">' + [['yes',labels[0]],['no',labels[1]],['maybe',labels[2]]].map(x => '<button type="button" class="' + x[0] + '" data-list="' + key + '|' + x[0] + '">' + x[1] + '<b>' + c(x[0]) + '명</b></button>').join('') + '</div>';
     return { btns, counts };
   }
-  const dateBox = ds => { const d = new Date(ds + 'T00:00'); return '<div class="date"><div class="m">' + d.getFullYear() + '.' + (d.getMonth()+1) + '월</div><div class="d">' + d.getDate() + '</div><div class="w">' + W[d.getDay()] + '요일</div></div>'; };
+  const dateBox = ds => { const d = new Date(ds + 'T00:00'); return '<div class="date"><div class="m">' + d.getFullYear() + '-' + pad(d.getMonth()+1) + '</div><div class="d">' + d.getDate() + '</div><div class="w">' + W[d.getDay()] + '요일</div></div>'; };
   function secondTue(y, m){ const dow = new Date(y, m-1, 1).getDay(); return y + '-' + pad(m) + '-' + pad(1 + ((2 - dow + 7) % 7) + 7); }
   const openMeet = new Set();
   function vMeet(){
     const A = adm(), y = new Date().getFullYear(), t = today(), all = [];
     for (const yy of [y-1, y, y+1]) for (const mm of [2,4,6,8,10,12]) all.push({ key: yy + '-' + pad(mm), date: secondTue(yy, mm), m: mm });
     const up = all.filter(a => a.date >= t).slice(0, 3), past = all.filter(a => a.date < t).slice(-2).reverse();
-    const card = (a, isPast) => {
-      const md = (D.meetings || []).find(x => x.id === a.key) || {}, r = rsvpUI('m:' + a.key, isPast), open = openMeet.has(a.key);
-      return '<article class="event' + (isPast ? ' past' : '') + '"><div class="ev-main">' + dateBox(a.date)
-        + '<div><button type="button" class="ev-title" data-meet="' + a.key + '" aria-expanded="' + open + '">' + a.m + '월 정기모임 <span class="car">' + (open ? '▼' : '▶') + '</span></button>' + (isNew('meet', md.updatedAt) ? NEW : '') + (isPast ? ' <span class="chip role">종료</span>' : '')
-        + '<div class="meta">' + esc(md.time || '시간 미정') + ' · ' + esc(md.place || '장소 미정') + (md.program ? ' · 식순 있음' : '') + '</div>' + r.btns + '</div>' + r.counts + '</div>'
+    const dd = ds => Math.round((new Date(ds + 'T00:00') - new Date(t + 'T00:00')) / 864e5);
+    const mdOf = a => (D.meetings || []).find(x => x.id === a.key) || {};
+    const row = (a, isPast) => { const md = mdOf(a), d = new Date(a.date + 'T00:00'), yes = (D.rsvps || []).filter(r => r.event === 'm:' + a.key && r.status === 'yes').length;
+      return '<button type="button" class="ev-row' + (isPast ? ' past' : '') + '" data-meet="' + a.key + '"><span class="d">' + d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()) + ' (' + W[d.getDay()] + ')</span><b>' + a.m + '월 정기모임</b><span class="mt">' + (isPast ? '참석 ' + yes + '명' : esc(md.time || '시간 미정') + ' · ' + esc(md.place || '장소 미정')) + '</span><span class="car">펼치기 ▼</span></button>'; };
+    const lockNote = a => { const o = new Date(new Date(a.date + 'T00:00').getTime() - 30 * 864e5); return '<div class="lock-note">🔒 참석 응답은 <b>' + o.getFullYear() + '-' + pad(o.getMonth()+1) + '-' + pad(o.getDate()) + '</b>부터 받아요 (모임 한 달 전)</div>'; };
+    const nudge = a => {
+      if (!D.me || !D.me.row) return '';
+      const st = ((D.rsvps || []).find(x => x.event === 'm:' + a.key && x.row === D.me.row) || {}).status || '', d = new Date(a.date + 'T00:00'), when = (d.getMonth()+1) + '월 ' + d.getDate() + '일';
+      if (st === 'yes') return '<div class="nudge done">🎉 참석해 주셔서 감사합니다!<br><b>' + when + '</b>에 반갑게 뵙겠습니다</div>';
+      if (st === 'no') return '<div class="nudge">아쉽지만 괜찮아요.<br>일정이 바뀌면 <b>참석</b>으로 바꿔 주세요</div>';
+      if (st === 'maybe') return '<div class="nudge">일정 확인되시면<br><b>참석</b>을 눌러 알려 주세요 🙂</div>';
+      return '<div class="nudge">아직 응답 전이에요<br><b>참석 여부</b>를 눌러 알려 주세요 👈</div>';
+    };
+    if (!yceoFired && up.length) { yceoFired = true; setTimeout(yceoBurst, 500); }
+    const card = (a, isPast, isNow) => {
+      const md = (D.meetings || []).find(x => x.id === a.key) || {}, locked = !isPast && dd(a.date) > 30, r = rsvpUI('m:' + a.key, isPast || locked), open = openMeet.has(a.key);
+      return '<article class="event' + (isPast ? ' past' : '') + (isNow ? ' now' : '') + '"><div class="ev-main">' + dateBox(a.date)
+        + '<div><button type="button" class="ev-title" data-meet="' + a.key + '" aria-expanded="' + open + '">' + a.m + '월 정기모임 <span class="car">' + (open ? '▲' : '▶') + '</span></button>' + (isNow ? ' <span class="dday">' + (dd(a.date) > 0 ? 'D-' + dd(a.date) : 'D-DAY') + '</span>' : '') + (isNew('meet', md.updatedAt) ? NEW : '') + (isPast ? ' <span class="chip role">종료</span>' : '')
+        + '<div class="meta">' + esc(md.time || '시간 미정') + ' · ' + esc(md.place || '장소 미정') + (md.program ? ' · 식순 있음' : '') + '</div>' + r.btns + (locked ? lockNote(a) : '') + '</div>' + (isNow && !locked ? nudge(a) : '') + r.counts + '</div>'
         + (open ? '<div class="ev-detail"><div><h4>식순</h4>' + (md.program ? '<button type="button" class="doc" data-prog="' + a.key + '">📎 ' + esc(md.program.name) + ' 보기</button><div class="viewer" id="prog-' + a.key + '"></div>' : '<div class="box">식순이 아직 등록되지 않았습니다.</div>') + '</div>'
           + '<div><h4>특이사항</h4><div class="box">' + (esc(md.notes) || '등록된 특이사항이 없습니다.') + '</div></div>'
           + (A ? '<div class="admin-box" style="grid-column:1/-1"><h4>관리자 입력</h4><div class="grid"><label>시간<input class="ein" id="mt-' + a.key + '" value="' + esc(md.time) + '" placeholder="예: 18:30"></label><label>장소<input class="ein" id="mp-' + a.key + '" value="' + esc(md.place) + '" placeholder="예: ○○가든"></label><label>식순 파일<input type="file" id="mf-' + a.key + '" accept="image/*,application/pdf"></label></div>'
             + '<label class="fl">특이사항<textarea class="ein" id="mn-' + a.key + '" rows="3">' + esc(md.notes) + '</textarea></label><div class="foot"><span class="note" id="ms-' + a.key + '"></span><button type="button" class="btn" data-msave="' + a.key + '">저장</button></div></div>' : '')
+          + '<div class="ev-foldbar"><button type="button" class="ev-fold" data-meet="' + a.key + '">접기 ▲</button></div>'
           + '</div>' : '') + '</article>';
     };
+    const big = up.filter((a, i) => i === 0 || openMeet.has(a.key) || (mdOf(a).time && mdOf(a).place)), small = up.filter(a => big.indexOf(a) < 0);
     return bar('정기모임 일정', '짝수월 둘째 화요일. 모임 이름을 누르면 식순과 특이사항이 보입니다. 인원을 누르면 명단이 나옵니다.')
-      + '<div class="events">' + up.map(a => card(a, false)).join('') + '</div><h3 class="h-sub">지난 모임</h3><div class="events">' + past.map(a => card(a, true)).join('') + '</div>';
+      + '<div class="events">' + big.map((a, i) => card(a, false, i === 0)).join('') + '</div>' + (small.length ? '<h3 class="h-sub">다음 모임</h3><div class="ev-rows">' + small.map(a => row(a, false)).join('') + '</div>' : '') + '<h3 class="h-sub">지난 모임</h3><div class="ev-rows">' + past.map(a => openMeet.has(a.key) ? card(a, true) : row(a, true)).join('') + '</div>';
   }
   function evList(kind){
     const A = adm(), t = today(), src = kind === 'golf' ? D.golf : D.civic, labels = kind === 'golf' ? ['참가','불참','미정'] : null;
@@ -3153,6 +3219,37 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   /* ================= 이벤트 ================= */
   const num = v => +String(v).replace(/[^\d]/g, '') || 0;
   const val = id => { const e = $('#' + id); return e ? e.value.trim() : ''; };
+  /* 모임 응답: 화면 먼저 바꾸고 저장은 뒤에서 (실패하면 되돌림) */
+  let yceoFired = false;
+  function yceoBurst(){
+    try { if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (x) {}
+    const card = root.querySelector('.event.now'); if (!card) return;
+    const rc = card.getBoundingClientRect(), cols = ['#f39a1e','#3bb44a','#1b75bc','#e94b6b','#ffd23f'];
+    [0, 450, 900].forEach((t, k) => setTimeout(() => {
+      const cx = rc.left + rc.width * (0.3 + 0.2 * k), cy = rc.top + rc.height * (k === 1 ? 0.3 : 0.45);
+      for (let i = 0; i < 26; i++) {
+        const p = document.createElement('i'), ang = Math.random() * Math.PI * 2, dist = 45 + Math.random() * 75;
+        p.style.cssText = 'position:fixed;left:' + cx + 'px;top:' + cy + 'px;width:7px;height:7px;border-radius:50%;background:' + cols[i % 5] + ';z-index:2147483000;pointer-events:none;transition:transform .9s cubic-bezier(.2,.7,.3,1),opacity .9s ease-in';
+        document.body.appendChild(p);
+        requestAnimationFrame(() => requestAnimationFrame(() => { p.style.transform = 'translate(' + (Math.cos(ang) * dist) + 'px,' + (Math.sin(ang) * dist + 30) + 'px)'; p.style.opacity = '0'; }));
+        setTimeout(() => p.remove(), 1000);
+      }
+    }, t));
+  }
+  let rsvpQ = Promise.resolve();
+  function rsvpNow(ev, nv){
+    const me = D.me || {}, list = D.rsvps || (D.rsvps = []);
+    const mineOf = () => list.find(r => r.event === ev && r.row === me.row);
+    const old = mineOf(), prev = old ? Object.assign({}, old) : null;
+    if (nv) { if (old) old.status = nv; else { const m = (D.members || []).find(o => String(o.row) === String(me.row)) || {}; list.push({ event:ev, row:me.row, name:me.name || m.name || '', company:m.company || '', status:nv }); } }
+    else if (old) list.splice(list.indexOf(old), 1);
+    render(); flash('저장 중…'); if (nv === 'yes' && /^m:/.test(ev)) setTimeout(yceoBurst, 50);
+    rsvpQ = rsvpQ.then(() => call({ action:'rsvp', event:ev, status:nv })).then(r => {
+      if (r && r.ok) { keepD(); flash(nv ? '저장됐어요 ✓' : '선택을 취소했어요 ✓'); return; }
+      const cur = mineOf(); if (cur) list.splice(list.indexOf(cur), 1); if (prev) list.push(prev);
+      render(); flash((r && r.error) || '저장하지 못했습니다. 다시 눌러 주세요.');
+    });
+  }
   const run = (btn, body, ok) => { btn.disabled = true; return call(body).then(r => { btn.disabled = false; if (!r.ok) { flash(r.error); return; } if (ok) flash(ok); load(true); }); };
   const findApp = r => (D.apps || []).find(o => String(o.row) === String(r));
   const findMem = r => (D.members || []).find(o => String(o.row) === String(r));
@@ -3193,7 +3290,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     if (d.up) return showUp(findMem(d.row), d.up);
     if (d.file) { const o = findMem(d.row) || findApp(d.row); return d.file === 'card' && !adm() ? showCard(o) : showFile(o, d.file); }
     if (d.list) { const p = d.list.split('|'), k = p[0]; const title = k[0] === 'm' ? (+k.slice(7)) + '월 정기모임' : ((k[0] === 'g' ? D.golf : D.civic) || []).filter(x => x.id === k.slice(2)).map(x => x.title)[0] || '행사'; return showList(k, p[1], title); }
-    if (d.v && b.parentElement.dataset.ev) { const ev = b.parentElement.dataset.ev, cur = b.getAttribute('aria-pressed') === 'true'; return run(b, { action:'rsvp', event:ev, status: cur ? '' : d.v }); }
+    if (d.v && b.parentElement.dataset.ev) { const ev = b.parentElement.dataset.ev, cur = b.getAttribute('aria-pressed') === 'true'; return rsvpNow(ev, cur ? '' : d.v); }
     if (d.meet) { openMeet.has(d.meet) ? openMeet.delete(d.meet) : openMeet.add(d.meet); return render(); }
     if (d.prog) { const md = (D.meetings || []).find(x => x.id === d.prog); return loadFile({ kind:'meet', id: md.program.id }, $('#prog-' + d.prog)); }
     if (d.cq) { $('#c-title').value = d.cq; return $('#c-date').focus(); }
