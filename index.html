@@ -2552,6 +2552,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   /* ================= 서버 호출 ================= */
   function call(body){
     if (body.action !== 'login') body.token = tok;
+    if (body.action === 'docUp' && typeof FC === 'object') for (const k in FC) delete FC[k];
     const p = DEMO ? demo(body) : fetch(ENDPOINT, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
       .then(r => r.json()).catch(() => ({ ok:false, error:'서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.' }));
     return p.then(res => { if (res && res.relogin) logout(res.error); return res || { ok:false, error:'응답이 없습니다.' }; });
@@ -2585,9 +2586,22 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       r.readAsDataURL(f);
     });
   }
+  /* 서류 빠르게 열기: 한 번 받은 파일은 기억 + 아이콘에 마우스를 올리면 미리 받아 둠 */
+  var FC = {};
+  function fileGet(q){
+    const k = q.kind + ':' + (q.row || '') + ':' + (q.id || '');
+    if (!FC[k]) FC[k] = call(Object.assign({ action:'file' }, q)).then(r => { if (!r || !r.ok) delete FC[k]; return r; });
+    return FC[k];
+  }
+  function filePre(e){
+    const ic = e.target && e.target.closest && e.target.closest('.ico');
+    if (!ic || ic.__pf) return; ic.__pf = 1;
+    ic.querySelectorAll('[data-file][data-row]').forEach(b => fileGet({ kind: b.getAttribute('data-file'), row: Number(b.getAttribute('data-row')) }));
+  }
+  if (!window.__yceoPre) { window.__yceoPre = 1; document.addEventListener('pointerover', filePre, { passive:true }); document.addEventListener('touchstart', filePre, { passive:true }); }
   function loadFile(q, target){
     target.innerHTML = '<div class="loading">불러오는 중…</div>';
-    call(Object.assign({ action:'file' }, q)).then(res => {
+    fileGet(q).then(res => {
       if (!res.ok) { target.innerHTML = '<div class="loading">' + esc(res.error) + '</div>'; return; }
       const bin = atob(res.data), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
       const url = URL.createObjectURL(new Blob([u8], { type: res.type }));
@@ -2751,7 +2765,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       + '</div>');
     $$('[data-doc]', mv).forEach(x => x.addEventListener('click', () => showFile(o, x.getAttribute('data-doc'))));
     if (o.photo) loadFile({ kind:'photo', row:o.row }, mv.querySelector('#mv-photo'));
-    if (o.signImg) call({ action:'file', kind:'sign', row:o.row }).then(r => { if (r.ok) mv.querySelector('#mv-sign').innerHTML = '<img src="data:' + r.type + ';base64,' + r.data + '" alt="서명">'; });
+    if (o.signImg) fileGet({ kind:'sign', row:o.row }).then(r => { if (r.ok) mv.querySelector('#mv-sign').innerHTML = '<img src="data:' + r.type + ';base64,' + r.data + '" alt="서명">'; });
     $$('[data-edit]', mv).forEach(x => x.addEventListener('click', () => showApp(o, x.getAttribute('data-edit') === '1')));
     const fa = (inp) => { if (window.__yceoAddr) window.__yceoAddr(inp, mv.querySelector('[data-f="' + inp.getAttribute('data-zf') + '"]'), mv); };
     $$('.mv-addr', mv).forEach(i => i.addEventListener('click', () => { if (!i.value.trim()) fa(i); }));
