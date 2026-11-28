@@ -540,7 +540,7 @@ body.app #yceo-mo{top:0!important}
 @media (max-width:640px){#yceo-mv .rl{grid-template-columns:1fr}}
 #yceo-flash{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147483200;background:#0e2a2c;color:#f1f6f4;padding:12px 20px;border-radius:999px;font:500 15px "Noto Sans KR",sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:calc(100% - 32px);text-align:center}
 #yceo-flash[hidden]{display:none!important}
-@media (max-width:700px){#yceo-m .ev-main{grid-template-columns:66px 1fr}#yceo-m .counts{grid-column:1/-1;grid-template-columns:repeat(3,1fr);min-width:0}#yceo-m .counts button{white-space:nowrap;align-items:center;gap:4px;padding:8px 10px!important}#yceo-m .counts button b{white-space:nowrap;font-size:15px}#yceo-m .date{padding-right:8px}#yceo-m .ev-detail{grid-template-columns:1fr}#yceo-m .summary{grid-template-columns:1fr}}
+@media (max-width:700px){#yceo-m .ev-main{grid-template-columns:66px 1fr}#yceo-m .counts{grid-column:1/-1;grid-template-columns:repeat(3,1fr);min-width:0}#yceo-m .counts button{white-space:nowrap;align-items:center;gap:3px;padding:8px 7px!important;font-size:12.5px!important;letter-spacing:-.02em}#yceo-m .counts button b{white-space:nowrap;font-size:14px}#yceo-m .date{padding-right:8px}#yceo-m .ev-detail{grid-template-columns:1fr}#yceo-m .summary{grid-template-columns:1fr}}
 
 /* 관리자 수정 */
 #yceo .y-person span:empty{display:none}
@@ -3105,7 +3105,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     const rs = (D.rsvps || []).filter(r => r.event === key), c = s => rs.filter(r => r.status === s).length;
     const mine = (rs.find(r => r.row === D.me.row) || {}).status || '';
     const btns = past || !D.me.row ? '' : '<div class="rsvp" data-ev="' + key + '">' + [['yes',labels[0]],['no',labels[1]],['maybe',labels[2]]].map(x => '<button type="button" class="' + x[0] + '" data-v="' + x[0] + '" aria-pressed="' + (mine === x[0]) + '">' + x[1] + '</button>').join('') + '</div>';
-    const counts = '<div class="counts">' + [['yes',labels[0]],['no',labels[1]],['maybe',labels[2]]].map(x => '<button type="button" class="' + x[0] + '" data-list="' + key + '|' + x[0] + '">' + x[1] + '<b>' + c(x[0]) + '명</b></button>').join('') + '</div>';
+    const counts = '<div class="counts">' + [['yes',labels[0] + '명단'],['no',labels[1] + '명단'],['maybe',labels[2] + '명단']].map(x => '<button type="button" class="' + x[0] + '" data-list="' + key + '|' + x[0] + '">' + x[1] + '<b>' + c(x[0]) + '명</b></button>').join('') + '</div>';
     return { btns, counts };
   }
   const dateBox = ds => { const d = new Date(ds + 'T00:00'); return '<div class="date"><div class="m">' + d.getFullYear() + '-' + pad(d.getMonth()+1) + '</div><div class="d">' + d.getDate() + '</div><div class="w">' + W[d.getDay()] + '요일</div></div>'; };
