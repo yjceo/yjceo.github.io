@@ -2569,7 +2569,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       .then(r => r.json()).catch(() => ({ ok:false, error:'서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.' }));
     return p.then(res => { if (res && res.relogin) logout(res.error); return res || { ok:false, error:'응답이 없습니다.' }; });
   }
-  function logout(msg){ tok = null; role = null; D = null; area = ''; ss.set('yceo_area', null); ss.set('yceo_tok', null); ss.set('yceo_role', null); ss.set('yceo_D', null); if (onRole) onRole(null); render(); if (msg) { const m = $('#m-msg'); if (m) m.textContent = msg; } }
+  function logout(msg){ try { if (typeof FDB === 'object' && FDB) { FDB.then(db => db && db.close()); FDB = null; } indexedDB.deleteDatabase('yceo-files'); } catch (x) {} tok = null; role = null; D = null; area = ''; ss.set('yceo_area', null); ss.set('yceo_tok', null); ss.set('yceo_role', null); ss.set('yceo_D', null); if (onRole) onRole(null); render(); if (msg) { const m = $('#m-msg'); if (m) m.textContent = msg; } }
   function keepD(){ try { if (D) sessionStorage.setItem('yceo_D', JSON.stringify(D)); } catch (x) {} }
   function load(keep){
     if (!keep && !D) { try { const c = JSON.parse(sessionStorage.getItem('yceo_D') || 'null'); if (c && c.ok) { D = c; role = c.role || role; render(); keep = true; } } catch (x) {} }
@@ -2600,9 +2600,27 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   }
   /* 서류 빠르게 열기: 한 번 받은 파일은 기억 + 아이콘에 마우스를 올리면 미리 받아 둠 */
   var FC = {};
+  /* 한 번 연 서류는 이 기기에 보관 → 교체되기 전까지는 서버에 다시 묻지 않음 */
+  var FDB = null;
+  function fdb(){
+    if (FDB) return FDB;
+    FDB = new Promise(ok => { try { const r = indexedDB.open('yceo-files', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); } catch (e) { ok(null); } });
+    return FDB;
+  }
+  function fdbGet(k){ return fdb().then(db => db ? new Promise(ok => { try { const t = db.transaction('f').objectStore('f').get(k); t.onsuccess = () => ok(t.result || null); t.onerror = () => ok(null); } catch (e) { ok(null); } }) : null); }
+  function fdbPut(k, v){ fdb().then(db => { if (db) try { db.transaction('f', 'readwrite').objectStore('f').put(v, k); } catch (e) {} }); }
+  function fileVer(q){
+    if (q.id) return 'id' + q.id;
+    const col = q.kind === 'sign' ? 'signImg' : q.kind, row = Number(q.row);
+    const lists = [D && D.members, D && D.apps, D && D.myApp ? [D.myApp] : null];
+    for (const L of lists) { if (!L) continue; const o = L.find(x => x && Number(x.row) === row); if (o && typeof o[col] === 'string' && o[col]) return o[col]; }
+    return '';
+  }
   function fileGet(q){
-    const k = q.kind + ':' + (q.row || '') + ':' + (q.id || '');
-    if (!FC[k]) FC[k] = call(Object.assign({ action:'file' }, q)).then(r => { if (!r || !r.ok) delete FC[k]; return r; });
+    const ver = fileVer(q), k = q.kind + ':' + (q.row || '') + ':' + (q.id || '') + ':' + ver;
+    if (!FC[k]) FC[k] = (ver ? fdbGet('v1:' + k) : Promise.resolve(null))
+      .then(hit => hit || call(Object.assign({ action:'file' }, q)).then(r => { if (r && r.ok && ver) fdbPut('v1:' + k, { ok:true, type:r.type, name:r.name, data:r.data }); return r; }))
+      .then(r => { if (!r || !r.ok) delete FC[k]; return r; });
     return FC[k];
   }
   function filePre(e){
