@@ -491,7 +491,18 @@ body.app #yceo-mo{top:0!important}
 #yceo-m .nudge b{color:#2c7a4b;font-weight:900}
 #yceo-m .lock-note{margin-top:8px;font-size:14px;color:#56635f;background:#f4f6f5;border:1px solid var(--line);border-radius:8px;padding:6px 12px;display:inline-block}
 #yceo-m .lock-note b{color:#173c3e}
+#yceo-m article[data-mkey] .ev-main{cursor:pointer}
+#yceo-m article[data-mkey] .ev-main:hover .ev-title{color:#2c7a4b}
 #yceo-m .nudge.done{background:#e2f2e7;border-style:solid;border-color:#bfe0c9}
+#yceo-m .nudge-wrap{align-self:center;justify-self:center;display:flex;align-items:center;gap:4px}
+#yceo-m .nudge-wrap .nudge{position:relative;animation:yceoFloat 3.4s ease-in-out -1.7s infinite}
+#yceo-m .nudge-wrap .nudge::before{content:"";position:absolute;left:-7px;top:50%;width:12px;height:12px;margin-top:-6px;background:inherit;border-left:inherit;border-bottom:inherit;transform:rotate(45deg)}
+#yceo-m .nudge-wrap .alpha{width:96px;height:auto;flex:none;animation:yceoFloat 3.4s ease-in-out infinite;filter:drop-shadow(0 6px 8px rgba(14,42,44,.12))}
+#yceo-m .nudge-wrap.mood-yes .alpha .wave,#yceo-m .nudge-wrap.mood-none .alpha .wave{transform-origin:94px 98px;animation:yceoWave 1.6s ease-in-out infinite}
+@keyframes yceoFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@keyframes yceoWave{0%,100%{transform:rotate(0)}50%{transform:rotate(-14deg)}}
+@media (max-width:700px){#yceo-m .nudge-wrap{grid-column:1/-1;justify-self:stretch}#yceo-m .nudge-wrap .alpha{width:72px}#yceo-m .nudge-wrap .nudge{flex:1}}
+@media (prefers-reduced-motion:reduce){#yceo-m .nudge-wrap .nudge,#yceo-m .nudge-wrap .alpha,#yceo-m .nudge-wrap .alpha .wave{animation:none}}
 @media (max-width:700px){#yceo-m .event.now .ev-main{grid-template-columns:66px 1fr}#yceo-m .nudge{grid-column:1/-1;max-width:none;justify-self:stretch;padding:10px 14px;font-size:14px}}
 #yceo-m .ev-detail{border-top:1px solid var(--line);background:var(--ground);padding:18px;display:grid;grid-template-columns:1fr 1fr;gap:18px}
 #yceo-m .ev-detail h4{font-size:14px;color:var(--muted);margin:0 0 8px}
@@ -3109,18 +3120,39 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     const row = (a, isPast) => { const md = mdOf(a), d = new Date(a.date + 'T00:00'), yes = (D.rsvps || []).filter(r => r.event === 'm:' + a.key && r.status === 'yes').length;
       return '<button type="button" class="ev-row' + (isPast ? ' past' : '') + '" data-meet="' + a.key + '"><span class="d">' + d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()) + ' (' + W[d.getDay()] + ')</span><b>' + a.m + '월 정기모임</b><span class="mt">' + (isPast ? '참석 ' + yes + '명' : esc(md.time || '시간 미정') + ' · ' + esc(md.place || '장소 미정')) + '</span><span class="car">펼치기 ▼</span></button>'; };
     const lockNote = a => { const o = new Date(new Date(a.date + 'T00:00').getTime() - 30 * 864e5); return '<div class="lock-note">🔒 참석 응답은 <b>' + o.getFullYear() + '-' + pad(o.getMonth()+1) + '-' + pad(o.getDate()) + '</b>부터 받아요 (모임 한 달 전)</div>'; };
+    const alphaSvg = mood => {
+      const arm = mood === 'no' ? '<ellipse cx="98" cy="110" rx="7" ry="11" fill="#f08a24" transform="rotate(-15 98 110)"/><circle cx="100" cy="121" r="5" fill="#fff" stroke="#d9ddd5"/>'
+        : mood === 'maybe' ? '<ellipse cx="88" cy="104" rx="7" ry="11" fill="#f08a24" transform="rotate(-40 88 104)"/><circle cx="78" cy="93" r="5.5" fill="#fff" stroke="#d9ddd5"/>'
+        : '<g class="wave"><ellipse cx="100" cy="88" rx="7" ry="12" fill="#f08a24" transform="rotate(35 100 88)"/><circle cx="106" cy="76" r="6" fill="#fff" stroke="#d9ddd5"/></g>';
+      const eyeN = '<ellipse cx="48" cy="66" rx="5" ry="6.5" fill="#1d1d1d"/><circle cx="49.8" cy="63.4" r="1.8" fill="#fff"/><ellipse cx="72" cy="66" rx="5" ry="6.5" fill="#1d1d1d"/><circle cx="73.8" cy="63.4" r="1.8" fill="#fff"/>';
+      const ln = 'stroke="#1d1d1d" stroke-width="2.6" fill="none" stroke-linecap="round"';
+      const face = mood === 'yes' ? '<path d="M42 67 Q48 58 54 67" ' + ln + '/><path d="M66 67 Q72 58 78 67" ' + ln + '/><path d="M49 77 Q60 93 71 77 Z" fill="#7a2e2e"/><path d="M54 84 Q60 89 66 84 Q60 81 54 84Z" fill="#ff8a8a"/>'
+        + '<path d="M101 26 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z" fill="#ffd23f"/><path d="M15 44 l1.5 4 4 1.5 -4 1.5 -1.5 4 -1.5 -4 -4 -1.5 4 -1.5z" fill="#ffd23f"/>'
+        : mood === 'no' ? eyeN + '<path d="M42 58 L53 54" ' + ln + '/><path d="M78 58 L67 54" ' + ln + '/><path d="M53 85 Q60 78 67 85" ' + ln + '/><path d="M41 72 Q37.5 79 41 81.5 Q44.5 79 41 72Z" fill="#7cc4f2"/>'
+        : mood === 'maybe' ? eyeN + '<path d="M42 57 L53 57" ' + ln + '/><path d="M66 55 Q72 50 78 55" ' + ln + '/><path d="M53 82 Q57 79 60 82 Q63 85 67 82" ' + ln + '/><circle cx="101" cy="30" r="13" fill="#2c7a4b"/><text x="101" y="36.5" text-anchor="middle" font-size="19" font-weight="900" fill="#fff" font-family="sans-serif">?</text>'
+        : eyeN + '<path d="M53 79 Q60 86 67 79" ' + ln + '/>';
+      return '<svg class="alpha" viewBox="0 0 120 150" role="img" aria-label="마스코트 알파"><defs><radialGradient id="yaG" cx="40%" cy="30%" r="75%"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e3e7e0"/></radialGradient></defs>'
+        + '<ellipse cx="60" cy="145" rx="30" ry="4" fill="#000" opacity=".12"/><rect x="40" y="131" width="16" height="10" rx="5" fill="#6b4a33"/><rect x="64" y="131" width="16" height="10" rx="5" fill="#6b4a33"/>'
+        + '<path d="M60 22 Q60 15 60 10" stroke="#5aa832" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M60 13 Q50 3 41 8 Q48 17 60 13Z" fill="#7cc444"/><path d="M60 12 Q70 1 80 6 Q72 16 60 12Z" fill="#9fd36a"/>'
+        + '<path d="M60 18 C86 18 98 48 97 78 C96 108 82 128 60 128 C38 128 24 108 23 78 C22 48 34 18 60 18Z" fill="url(#yaG)" stroke="#d6dbd2" stroke-width="1"/>'
+        + '<ellipse cx="22" cy="110" rx="7" ry="11" fill="#f08a24" transform="rotate(15 22 110)"/><circle cx="20" cy="121" r="5" fill="#fff" stroke="#d9ddd5"/>'
+        + '<path d="M24 98 Q30 92 44 90 L60 112 L76 90 Q90 92 96 98 Q98 118 92 134 L28 134 Q22 118 24 98Z" fill="#f08a24"/><path d="M44 90 L60 112 L76 90 Q60 94 44 90Z" fill="#fff"/>'
+        + '<path d="M60 99 L50 94 L50 104Z M60 99 L70 94 L70 104Z" fill="#f7a072"/><circle cx="60" cy="99" r="2.6" fill="#e4835a"/><circle cx="60" cy="119" r="1.8" fill="#c96a14"/><circle cx="60" cy="127" r="1.8" fill="#c96a14"/>'
+        + arm + '<ellipse cx="40" cy="78" rx="6" ry="3.5" fill="#ff9aa2" opacity=".55"/><ellipse cx="80" cy="78" rx="6" ry="3.5" fill="#ff9aa2" opacity=".55"/>' + face + '</svg>';
+    };
     const nudge = a => {
       if (!D.me || !D.me.row) return '';
       const st = ((D.rsvps || []).find(x => x.event === 'm:' + a.key && x.row === D.me.row) || {}).status || '', d = new Date(a.date + 'T00:00'), when = (d.getMonth()+1) + '월 ' + d.getDate() + '일';
-      if (st === 'yes') return '<div class="nudge done">🎉 참석해 주셔서 감사합니다!<br><b>' + when + '</b>에 반갑게 뵙겠습니다</div>';
-      if (st === 'no') return '<div class="nudge">아쉽지만 괜찮아요.<br>일정이 바뀌면 <b>참석</b>으로 바꿔 주세요</div>';
-      if (st === 'maybe') return '<div class="nudge">일정 확인되시면<br><b>참석</b>을 눌러 알려 주세요 🙂</div>';
-      return '<div class="nudge">아직 응답 전이에요<br><b>참석 여부</b>를 눌러 알려 주세요 👈</div>';
+      const msg = st === 'yes' ? '🎉 참석해 주셔서 감사합니다!<br><b>' + when + '</b>에 반갑게 뵙겠습니다'
+        : st === 'no' ? '아쉬워요.<br>일정이 바뀌면 <b>참석</b>으로 바꿔 주세요'
+        : st === 'maybe' ? '일정 확인되시면<br><b>참석</b>을 눌러 알려 주세요 🙂'
+        : '아직 응답 전이에요<br><b>참석 여부</b>를 눌러 알려 주세요 👈';
+      return '<div class="nudge-wrap mood-' + (st || 'none') + '">' + alphaSvg(st) + '<div class="nudge' + (st === 'yes' ? ' done' : '') + '">' + msg + '</div></div>';
     };
     if (!yceoFired && up.length) { yceoFired = true; setTimeout(yceoBurst, 500); }
     const card = (a, isPast, isNow) => {
       const md = (D.meetings || []).find(x => x.id === a.key) || {}, locked = !isPast && dd(a.date) > 30, r = rsvpUI('m:' + a.key, isPast || locked), open = openMeet.has(a.key);
-      return '<article class="event' + (isPast ? ' past' : '') + (isNow ? ' now' : '') + '"><div class="ev-main">' + dateBox(a.date)
+      return '<article class="event' + (isPast ? ' past' : '') + (isNow ? ' now' : '') + '" data-mkey="' + a.key + '"><div class="ev-main">' + dateBox(a.date)
         + '<div><button type="button" class="ev-title" data-meet="' + a.key + '" aria-expanded="' + open + '">' + a.m + '월 정기모임 <span class="car">' + (open ? '▲' : '▶') + '</span></button>' + (isNow ? ' <span class="dday">' + (dd(a.date) > 0 ? 'D-' + dd(a.date) : 'D-DAY') + '</span>' : '') + (isNew('meet', md.updatedAt) ? NEW : '') + (isPast ? ' <span class="chip role">종료</span>' : '')
         + '<div class="meta">' + esc(md.time || '시간 미정') + ' · ' + esc(md.place || '장소 미정') + (md.program ? ' · 식순 있음' : '') + '</div>' + r.btns + (locked ? lockNote(a) : '') + '</div>' + (isNow && !locked ? nudge(a) : '') + r.counts + '</div>'
         + (open ? '<div class="ev-detail"><div><h4>식순</h4>' + (md.program ? '<button type="button" class="doc" data-prog="' + a.key + '">📎 ' + esc(md.program.name) + ' 보기</button><div class="viewer" id="prog-' + a.key + '"></div>' : '<div class="box">식순이 아직 등록되지 않았습니다.</div>') + '</div>'
@@ -3220,6 +3252,12 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   const num = v => +String(v).replace(/[^\d]/g, '') || 0;
   const val = id => { const e = $('#' + id); return e ? e.value.trim() : ''; };
   /* 모임 응답: 화면 먼저 바꾸고 저장은 뒤에서 (실패하면 되돌림) */
+  /* 모임 카드 윗부분 아무 곳이나 누르면 펼치기/접기 (버튼은 제외) */
+  root.addEventListener('click', e => {
+    const t = e.target; if (!t || !t.closest) return;
+    const m = t.closest('.ev-main'); if (!m || t.closest('button,a,input,textarea,select,label')) return;
+    const art = m.closest('article[data-mkey]'), b = art && art.querySelector('.ev-title'); if (b) b.click();
+  });
   let yceoFired = false;
   function yceoBurst(){
     try { if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (x) {}
