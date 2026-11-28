@@ -1132,12 +1132,16 @@ body.app #yceo-mo{top:0!important}
 #yceo-m .ico button small{display:none}
 #yceo-m .ico button{min-width:38px;width:38px;height:38px;padding:0;display:grid;place-items:center;font-size:19px}
 #yceo-m .ico button.up,#yceo-m .ico button.no{opacity:.4}
+/* 회원명부 관리 아이콘: 정사각형 · 연락처는 관리칸과 간격 두기 (PC) */
+#yceo-m .m-tbl.roster table td:last-child .ico button{min-width:0;width:34px;height:34px;padding:0;font-size:17px;display:grid;place-items:center;border-radius:8px}
+#yceo-m .m-tbl.roster table td.ph{padding-right:26px}
+#yceo-m .m-tbl.roster table td:last-child{padding-left:10px}
 /* 휴대폰·태블릿(가로 포함) 회원명부: 아이콘 작게 · 연락처 좁게 → 남는 폭을 주생산품에 */
 @media (max-width:1100px){
 #yceo-m .m-tbl.roster table td:last-child .ico{gap:3px;flex-wrap:nowrap}
 #yceo-m .m-tbl.roster table td:last-child .ico button{min-width:0;width:28px;height:28px;font-size:14px;border-radius:7px}
-#yceo-m .m-tbl.roster table td:last-child{padding-left:4px;padding-right:6px}
-#yceo-m .m-tbl.roster table td.ph{padding-left:4px;padding-right:4px;font-size:13.5px;letter-spacing:-.2px;white-space:nowrap}
+#yceo-m .m-tbl.roster table td:last-child{padding-left:8px;padding-right:6px}
+#yceo-m .m-tbl.roster table td.ph{padding-left:4px;padding-right:14px;font-size:13.5px;letter-spacing:-.2px;white-space:nowrap}
 #yceo-m .m-tbl.roster table td.prod{min-width:7.5em}
 }
 #yceo-m .ico button.up:hover{opacity:1}
@@ -2607,12 +2611,36 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     ic.querySelectorAll('[data-file][data-row]').forEach(b => fileGet({ kind: b.getAttribute('data-file'), row: Number(b.getAttribute('data-row')) }));
   }
   if (!window.__yceoPre) { window.__yceoPre = 1; document.addEventListener('pointerover', filePre, { passive:true }); document.addEventListener('touchstart', filePre, { passive:true }); }
+  /* 휴대폰은 PDF를 화면 안에서 바로 보여줌 (pdf.js) */
+  function pdfJs(){
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    return window.__pdfP || (window.__pdfP = new Promise((ok, no) => {
+      const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+      s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; ok(window.pdfjsLib); };
+      s.onerror = () => { window.__pdfP = null; no(); }; document.head.appendChild(s);
+    }));
+  }
+  function pdfRender(u8, target, url){
+    const link = '<p><a href="' + url + '" target="_blank" rel="noopener">새 창에서 열기</a></p>';
+    target.innerHTML = '<div class="loading">PDF 여는 중…</div>';
+    pdfJs().then(lib => lib.getDocument({ data: u8.slice() }).promise).then(async pdf => {
+      const box = document.createElement('div'), w = Math.max(280, (target.clientWidth || 360) - 4), dpr = Math.min(window.devicePixelRatio || 1, 2);
+      for (let i = 1; i <= Math.min(pdf.numPages, 20); i++) {
+        const pg = await pdf.getPage(i), v0 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: w / v0.width * dpr });
+        const cv = document.createElement('canvas'); cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+        cv.style.cssText = 'width:100%;height:auto;display:block;margin:0 auto 8px;background:#fff;border:1px solid #e3e6e4;border-radius:6px';
+        await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise; box.appendChild(cv);
+        if (i === 1) { target.innerHTML = ''; target.appendChild(box); target.insertAdjacentHTML('beforeend', link); }
+      }
+    }).catch(() => { target.innerHTML = '<div class="loading">이 화면에서 PDF를 열지 못했습니다.</div>' + link; });
+  }
   function loadFile(q, target){
     target.innerHTML = '<div class="loading">불러오는 중…</div>';
     fileGet(q).then(res => {
       if (!res.ok) { target.innerHTML = '<div class="loading">' + esc(res.error) + '</div>'; return; }
       const bin = atob(res.data), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
       const url = URL.createObjectURL(new Blob([u8], { type: res.type }));
+      if (res.type === 'application/pdf' && (navigator.pdfViewerEnabled === false || /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent))) { pdfRender(u8, target, url); return; }
       target.innerHTML = /^image\//.test(res.type) ? '<img src="' + url + '" alt="' + esc(res.name) + '">' : '<iframe src="' + url + '" title="' + esc(res.name) + '"></iframe><p><a href="' + url + '" target="_blank" rel="noopener">새 창에서 열기</a></p>';
     });
   }
