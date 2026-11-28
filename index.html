@@ -1132,6 +1132,14 @@ body.app #yceo-mo{top:0!important}
 #yceo-m .ico button small{display:none}
 #yceo-m .ico button{min-width:38px;width:38px;height:38px;padding:0;display:grid;place-items:center;font-size:19px}
 #yceo-m .ico button.up,#yceo-m .ico button.no{opacity:.4}
+/* 휴대폰·태블릿(가로 포함) 회원명부: 아이콘 작게 · 연락처 좁게 → 남는 폭을 주생산품에 */
+@media (max-width:1100px){
+#yceo-m .m-tbl.roster table td:last-child .ico{gap:3px;flex-wrap:nowrap}
+#yceo-m .m-tbl.roster table td:last-child .ico button{min-width:0;width:28px;height:28px;font-size:14px;border-radius:7px}
+#yceo-m .m-tbl.roster table td:last-child{padding-left:4px;padding-right:6px}
+#yceo-m .m-tbl.roster table td.ph{padding-left:4px;padding-right:4px;font-size:13.5px;letter-spacing:-.2px;white-space:nowrap}
+#yceo-m .m-tbl.roster table td.prod{min-width:7.5em}
+}
 #yceo-m .ico button.up:hover{opacity:1}
 #yceo-mv .dz{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;border:2px dashed #9cc2a8;border-radius:16px;background:#f3f8f4;padding:44px 20px;cursor:pointer;transition:background .15s,border-color .15s}
 #yceo-mv .dz b{font-size:40px;line-height:1}
