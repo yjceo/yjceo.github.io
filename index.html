@@ -1132,6 +1132,10 @@ body.app #yceo-mo{top:0!important}
 #yceo-m .ico button small{display:none}
 #yceo-m .ico button{min-width:38px;width:38px;height:38px;padding:0;display:grid;place-items:center;font-size:19px}
 #yceo-m .ico button.up,#yceo-m .ico button.no{opacity:.4}
+/* 입회신청서 수정: 사진 추가·바꾸기 버튼 */
+#yceo-mv .photo{flex-direction:column;gap:8px}
+#yceo-mv .photo .ph{flex:0 0 auto}
+#yceo-mv .photo .mv-ph-up{display:block;margin:0;padding:4px 8px!important;font-size:12.5px!important;text-align:center;cursor:pointer;white-space:nowrap}
 /* 회비 납부내역 관리칸: '중간 입회' 바로 오른쪽에 완납·저장 (칸 밖으로 밀려나지 않게) */
 #yceo-m .m-tbl.dues td.act label.mid{width:auto!important;min-width:0!important;max-width:none!important;flex:0 0 auto!important;float:none!important;margin:0 6px 0 0!important;vertical-align:middle}
 #yceo-m .m-tbl.dues td.act{text-align:center!important;white-space:nowrap}
@@ -2799,9 +2803,9 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     };
     openV(top('입회신청서 <span class="chip ' + st + '">' + esc(o.status) + '</span>' + (E ? ' <span style="font-size:14px;color:var(--accent)">수정 중</span>' : ''), '접수 ' + esc(o.at))
       + '<div class="fp"><div class="fp-head"><img src="' + LOGO + '" alt="YCEO"><h3>입회신청서</h3></div>'
-      + '<div class="top"><div class="photo"><div class="ph" id="mv-photo">사진 없음</div></div><div>'
+      + '<div class="top"><div class="photo"><div class="ph" id="mv-photo">사진 없음</div>' + (E ? '<label class="btn line sm mv-ph-up">📷 사진 ' + (o.photo ? '바꾸기' : '추가') + '<input type="file" accept="image/*" hidden id="mv-ph-in"></label>' : '') + '</div><div>'
       +   '<div class="row"><div class="lb">회원명</div><div class="vl">' + ed('name', '<b>' + esc(o.name) + '</b>') + docBtn(o,'card','명함') + '</div></div>'
-      +   '<div class="row"><div class="lb">생년월일</div><div class="vl">' + (E ? ed('birth','',140) + '<span class="z">예: 1968-3-12</span>' + ed('cal','',80) : (b[0] ? esc(b[0]) + '년 ' + esc(b[1]) + '월 ' + esc(b[2]) + '일 (' + esc(o.cal) + ')' : '-')) + '</div></div>'
+      +   '<div class="row"><div class="lb">생년월일</div><div class="vl">' + (E ? ed('birth','',140) + ed('cal','',90) : (b[0] ? esc(b[0]) + '년 ' + esc(b[1]) + '월 ' + esc(b[2]) + '일 (' + esc(o.cal) + ')' : '-')) + '</div></div>'
       +   '<div class="row"><div class="lb">휴대폰</div><div class="split pe"><div class="vl">' + tx('phone') + '</div><div class="lb">이메일</div><div class="vl">' + tx('email') + '</div></div></div>'
       +   '<div class="row" style="border-bottom:0"><div class="lb">집주소</div><div class="vl">' + adr('homeZip', 'homeAddr') + '</div></div>'
       + '</div></div>'
@@ -2827,6 +2831,13 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       + '</div>');
     $$('[data-doc]', mv).forEach(x => x.addEventListener('click', () => showFile(o, x.getAttribute('data-doc'))));
     if (o.photo) loadFile({ kind:'photo', row:o.row }, mv.querySelector('#mv-photo'));
+    /* 생년월일: 숫자만 입력해도 1968-03-12 형태로 자동 정리, 예시는 칸 안에 흐리게 */
+    { const bi = mv.querySelector('.ein[data-f="birth"]'), ca = mv.querySelector('.ein[data-f="cal"]');
+      const full = s => { const m = String(s || '').trim().match(/^(\d{4})\D+(\d{1,2})\D+(\d{1,2})$/); return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : String(s || '').trim(); };
+      const live = s => { const m = String(s).match(/^(\d{4})\D+(\d)\D$/); if (m) return m[1] + '-0' + m[2] + '-'; const d = String(s).replace(/\D/g, '').slice(0, 8); return d.slice(0, 4) + (d.length > 4 ? '-' + d.slice(4, 6) : '') + (d.length > 6 ? '-' + d.slice(6, 8) : ''); };
+      if (bi) { bi.placeholder = '예: 1968-03-12'; bi.inputMode = 'numeric'; bi.maxLength = 10; bi.value = full(bi.value); bi.addEventListener('input', () => { const n = live(bi.value); if (n !== bi.value) bi.value = n; }); bi.addEventListener('blur', () => { bi.value = full(bi.value); }); }
+      if (ca) ca.placeholder = '양력/음력'; }
+    { const pin = mv.querySelector('#mv-ph-in'); if (pin) pin.addEventListener('change', () => { const f = pin.files[0]; pin.value = ''; if (f) doUp(o, 'photo', f, mv.querySelector('#mv-photo')); }); }
     if (o.signImg) fileGet({ kind:'sign', row:o.row }).then(r => { if (r.ok) mv.querySelector('#mv-sign').innerHTML = '<img src="data:' + r.type + ';base64,' + r.data + '" alt="서명">'; });
     $$('[data-edit]', mv).forEach(x => x.addEventListener('click', () => showApp(o, x.getAttribute('data-edit') === '1')));
     const fa = (inp) => { if (window.__yceoAddr) window.__yceoAddr(inp, mv.querySelector('[data-f="' + inp.getAttribute('data-zf') + '"]'), mv); };
