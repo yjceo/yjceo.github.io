@@ -1033,6 +1033,11 @@ body.app #yceo-mo{top:0!important}
 #yceo-apply .ya-msg2{font-size:14px;font-weight:500;color:var(--muted);max-width:340px;text-align:right}
 #yceo-apply .ya-msg2.err{color:#b03a2e}
 #yceo-apply .ya-msg2.ok{color:var(--accent);font-weight:700}
+/* 입회신청서 머리 로고: 단체명 글자 빼고 로고+YCEO만 70% 크게 (2026-11-26) */
+#yceo-apply .fp-head,#yceo-mv .fp-head{grid-template-columns:170px 1fr}
+#yceo-apply .fp-head img,#yceo-mv .fp-head img{width:138px;height:64px;margin-left:-25.5px;object-fit:cover;object-position:50% 0;mix-blend-mode:multiply;background:transparent}
+#yceo-apply .fp-head h3,#yceo-mv .fp-head h3{padding-right:170px}
+@media (max-width:640px){#yceo-apply .fp-head,#yceo-mv .fp-head{grid-template-columns:100px 1fr}#yceo-apply .fp-head img,#yceo-mv .fp-head img{width:86px;height:40px;margin-left:0}#yceo-apply .fp-head h3,#yceo-mv .fp-head h3{padding-right:0}}
 /* 회비: 이전 회원 · 비고 · 찬조금 */
 #yceo-m .chip.former{background:#eef0ee;color:#6b746e;border:1px solid #d9dfda}
 #yceo-m tr.fmr td{background:#fafbfa}
