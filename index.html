@@ -1137,7 +1137,7 @@ body.app #yceo-mo{top:0!important}
 /* 입회신청서 수정: 사진 추가·바꾸기 버튼 */
 #yceo-mv .photo{flex-direction:column;gap:8px}
 #yceo-mv .photo .ph{flex:0 0 auto}
-#yceo-mv .photo .mv-ph-up{display:block;margin:0;padding:4px 8px!important;font-size:12.5px!important;text-align:center;cursor:pointer;white-space:nowrap}
+#yceo-mv .photo .mv-ph-up{display:block;margin:0;padding:3px 5px!important;font-size:11px!important;letter-spacing:-.3px;max-width:100%;text-align:center;cursor:pointer;white-space:nowrap}
 /* 회비 납부내역 관리칸: '중간 입회' 바로 오른쪽에 완납·저장 (칸 밖으로 밀려나지 않게) */
 #yceo-m .m-tbl.dues td.act label.mid{width:auto!important;min-width:0!important;max-width:none!important;flex:0 0 auto!important;float:none!important;margin:0 6px 0 0!important;vertical-align:middle}
 #yceo-m .m-tbl.dues td.act{text-align:center!important;white-space:nowrap}
@@ -2838,7 +2838,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       const full = s => { const m = String(s || '').trim().match(/^(\d{4})\D+(\d{1,2})\D+(\d{1,2})$/); return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : String(s || '').trim(); };
       const live = s => { const m = String(s).match(/^(\d{4})\D+(\d)\D$/); if (m) return m[1] + '-0' + m[2] + '-'; const d = String(s).replace(/\D/g, '').slice(0, 8); return d.slice(0, 4) + (d.length > 4 ? '-' + d.slice(4, 6) : '') + (d.length > 6 ? '-' + d.slice(6, 8) : ''); };
       if (bi) { bi.placeholder = '예: 1968-03-12'; bi.inputMode = 'numeric'; bi.maxLength = 10; bi.value = full(bi.value); bi.addEventListener('input', () => { const n = live(bi.value); if (n !== bi.value) bi.value = n; }); bi.addEventListener('blur', () => { bi.value = full(bi.value); }); }
-      if (ca) ca.placeholder = '양력/음력'; }
+      if (ca) ca.placeholder = '양력/음력'; const fy = mv.querySelector('.ein[data-f="factory"]'); if (fy) fy.placeholder = '유/무'; }
     { const pin = mv.querySelector('#mv-ph-in'); if (pin) pin.addEventListener('change', () => { const f = pin.files[0]; pin.value = ''; if (f) doUp(o, 'photo', f, mv.querySelector('#mv-photo')); }); }
     if (o.signImg) fileGet({ kind:'sign', row:o.row }).then(r => { if (r.ok) mv.querySelector('#mv-sign').innerHTML = '<img src="data:' + r.type + ';base64,' + r.data + '" alt="서명">'; });
     $$('[data-edit]', mv).forEach(x => x.addEventListener('click', () => showApp(o, x.getAttribute('data-edit') === '1')));
