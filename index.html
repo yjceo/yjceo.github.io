@@ -1137,6 +1137,11 @@ body.app #yceo-mo{top:0!important}
 #yceo-m .ico button small{display:none}
 #yceo-m .ico button{min-width:38px;width:38px;height:38px;padding:0;display:grid;place-items:center;font-size:19px}
 #yceo-m .ico button.up,#yceo-m .ico button.no{opacity:.4}
+/* 음성 안내 켜기/끄기 */
+#yceo-m .snd-row{display:flex;justify-content:flex-end;margin:-4px 0 10px}
+#yceo-m .snd-tg{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;font-size:13px;font-weight:700;color:#6b7774;cursor:pointer}
+#yceo-m .snd-tg.on{border-color:#9fcbad;background:#e6f2ea;color:#1d6436}
+#yceo-flash{word-break:keep-all}
 /* 날짜 칸: NEW는 연월 위, 요일은 날짜 옆 (화) */
 #yceo-m .date .dnew{margin:0 0 4px;line-height:1}
 #yceo-m .date .dnew .new{margin:0}
@@ -3318,7 +3323,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
           + '</div>' : '') + '</article>';
     };
     const big = up.filter((a, i) => i === 0 || openMeet.has(a.key) || (mdOf(a).time && mdOf(a).place)), small = up.filter(a => big.indexOf(a) < 0);
-    return bar('정기모임 일정', '짝수월 둘째 화요일. 모임 이름을 누르면 식순과 특이사항이 보입니다. 인원을 누르면 명단이 나옵니다.')
+    return bar('정기모임 일정', '짝수월 둘째 화요일. 모임 이름을 누르면 식순과 특이사항이 보입니다. 인원을 누르면 명단이 나옵니다.') + ('speechSynthesis' in window && !adm() ? '<div class="snd-row"><button type="button" class="snd-tg' + (sndOn ? ' on' : '') + '" data-snd="1">' + (sndOn ? '🔊 음성 안내 켜짐' : '🔇 음성 안내 꺼짐') + '</button></div>' : '')
       + '<div class="events">' + big.map((a, i) => card(a, false, i === 0)).join('') + '</div>' + (small.length ? '<h3 class="h-sub">다음 모임</h3><div class="ev-rows">' + small.map(a => row(a, false)).join('') + '</div>' : '') + '<h3 class="h-sub">지난 모임</h3><div class="ev-rows">' + past.map(a => openMeet.has(a.key) ? card(a, true) : row(a, true)).join('') + '</div>';
   }
   function evList(kind){
@@ -3430,15 +3435,23 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     }, t));
   }
   let rsvpQ = Promise.resolve();
+  /* 참석·불참·미정 음성 안내 (끄기 가능, 기기별 저장) */
+  let sndOn = ls.get('yceo_snd', 1) !== 0;
+  function say(nv, ev, txt){
+    if (!sndOn || !('speechSynthesis' in window)) return;
+    let t = txt || ({ yes:'참석을 선택하셨습니다. 명단을 확인해 주세요.', no:'불참을 선택하셨습니다. 명단을 확인해 주세요.', maybe:'미정을 선택하셨습니다. 명단을 확인해 주세요.' })[nv] || '선택을 취소하셨습니다.';
+    if (/^g:/.test(ev || '')) t = t.replace('참석을', '참가를');
+    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'ko-KR'; u.rate = 1.05; const v = speechSynthesis.getVoices().find(x => /^ko/i.test(x.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {}
+  }
   function rsvpNow(ev, nv){
     const me = D.me || {}, list = D.rsvps || (D.rsvps = []);
     const mineOf = () => list.find(r => r.event === ev && r.row === me.row);
     const old = mineOf(), prev = old ? Object.assign({}, old) : null;
     if (nv) { if (old) old.status = nv; else { const m = (D.members || []).find(o => String(o.row) === String(me.row)) || {}; list.push({ event:ev, row:me.row, name:me.name || m.name || '', company:m.company || '', status:nv }); } }
     else if (old) list.splice(list.indexOf(old), 1);
-    render(); flash('저장 중…'); if (nv === 'yes' && /^m:/.test(ev)) setTimeout(yceoBurst, 50);
+    render(); flash('저장 중…'); say(nv, ev); if (nv === 'yes' && /^m:/.test(ev)) setTimeout(yceoBurst, 50);
     rsvpQ = rsvpQ.then(() => call({ action:'rsvp', event:ev, status:nv })).then(r => {
-      if (r && r.ok) { keepD(); flash(nv ? '✓ 저장됐어요 · 명단에서 본인 이름을 꼭 확인하세요' : '선택을 취소했어요 ✓'); return; }
+      if (r && r.ok) { keepD(); flash(nv ? '저장됐어요 ✓' : '선택을 취소했어요 ✓'); return; }
       const cur = mineOf(); if (cur) list.splice(list.indexOf(cur), 1); if (prev) list.push(prev);
       render(); flash((r && r.error) || '저장하지 못했습니다. 다시 눌러 주세요.');
     });
@@ -3484,6 +3497,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     if (d.file) { const o = findMem(d.row) || findApp(d.row); return d.file === 'card' && !adm() ? showCard(o) : showFile(o, d.file); }
     if (d.list) { const p = d.list.split('|'), k = p[0]; const title = k[0] === 'm' ? (+k.slice(7)) + '월 정기모임' : ((k[0] === 'g' ? D.golf : D.civic) || []).filter(x => x.id === k.slice(2)).map(x => x.title)[0] || '행사'; return showList(k, p[1], title); }
     if (d.v && b.parentElement.dataset.ev) { const ev = b.parentElement.dataset.ev, cur = b.getAttribute('aria-pressed') === 'true'; return rsvpNow(ev, cur ? '' : d.v); }
+    if (d.snd) { sndOn = !sndOn; ls.set('yceo_snd', sndOn ? 1 : 0); if (sndOn) say('', '', '음성 안내를 켰어요.'); else try { speechSynthesis.cancel(); } catch (e) {} return render(); }
     if (d.meet) { openMeet.has(d.meet) ? openMeet.delete(d.meet) : openMeet.add(d.meet); return render(); }
     if (d.prog) { const md = (D.meetings || []).find(x => x.id === d.prog); return loadFile({ kind:'meet', id: md.program.id }, $('#prog-' + d.prog)); }
     if (d.cq) { $('#c-title').value = d.cq; return $('#c-date').focus(); }
