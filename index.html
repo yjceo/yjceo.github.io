@@ -1137,6 +1137,20 @@ body.app #yceo-mo{top:0!important}
 #yceo-m .ico button small{display:none}
 #yceo-m .ico button{min-width:38px;width:38px;height:38px;padding:0;display:grid;place-items:center;font-size:19px}
 #yceo-m .ico button.up,#yceo-m .ico button.no{opacity:.4}
+/* 정기모임 펼침: 특이사항 한 줄(위) + 식순·자료 전체 폭 */
+#yceo-m .ev-detail .ev-note,#yceo-m .ev-detail .ev-prog{grid-column:1/-1}
+#yceo-m .ev-detail .ev-note{display:flex;align-items:baseline;gap:12px;padding:11px 14px;background:#fff;border:1px solid var(--line);border-radius:8px;font-size:15px;line-height:1.5}
+#yceo-m .ev-detail .ev-note b{flex:0 0 auto;font-size:13px;color:#22513a;font-weight:800}
+#yceo-m .ev-detail .ev-note span{white-space:pre-line;word-break:keep-all}
+#yceo-m .ev-detail .ev-prog .viewer img{max-width:900px;margin:0 auto}
+/* 정기모임 식순 + 자료 */
+#yceo-m .ev-detail .mfile{margin-bottom:14px}
+#yceo-m .ev-detail .mf-t{font-weight:800;font-size:14px;margin:2px 0 6px;color:#22513a}
+#yceo-m .ev-detail .viewer img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
+#yceo-m .admin-box .mf-add{margin:10px 0 4px;padding:10px 12px;border:1px dashed #9fcbad;border-radius:8px;background:#f5faf6}
+#yceo-m .admin-box .mf-h{font-weight:800;font-size:13.5px;color:#1d6436;margin-bottom:6px}
+#yceo-m .admin-box .mf-keep{display:flex;align-items:center;gap:6px;font-size:13.5px;margin:4px 0}
+#yceo-m .admin-box .mf-tip{font-size:12.5px;margin:6px 0 0}
 /* 입력칸 안 예시 글씨: 흐리게 */
 #yceo-mv .ein::placeholder,#yceo-m .ein::placeholder{color:#b9c1be!important;opacity:1!important;font-weight:400!important}
 /* 입회신청서 수정: 사진 추가·바꾸기 버튼 */
@@ -2671,6 +2685,20 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       }
     }).catch(() => { target.innerHTML = '<div class="loading">이 화면에서 PDF를 열지 못했습니다.</div>' + link; });
   }
+  /* 올릴 때 그림으로 변환: 사진은 줄여서 JPG, PDF는 쪽들을 세로로 이어 붙인 JPG 한 장 */
+  function toImg(f){
+    if (!f) return Promise.resolve(null);
+    if (/^image\//.test(f.type)) return readFile(f);
+    if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) return f.arrayBuffer().then(buf => pdfJs().then(lib => lib.getDocument({ data: new Uint8Array(buf) }).promise)).then(async pdf => {
+      const n = Math.min(pdf.numPages, 10), W = 1240, cs = []; let H = 0;
+      for (let i = 1; i <= n; i++) { const pg = await pdf.getPage(i), v0 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: W / v0.width }); const c = document.createElement('canvas'); c.width = W; c.height = Math.round(vp.height); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await pg.render({ canvasContext: x, viewport: vp }).promise; cs.push(c); H += c.height + (i < n ? 16 : 0); }
+      const s = Math.min(1, 16000 / H), o = document.createElement('canvas'); o.width = Math.round(W * s); o.height = Math.round(H * s);
+      const ox = o.getContext('2d'); ox.fillStyle = '#e9ecea'; ox.fillRect(0, 0, o.width, o.height); let y = 0; cs.forEach(c => { ox.drawImage(c, 0, y, o.width, c.height * s); y += (c.height + 16) * s; });
+      let q = .85, data = o.toDataURL('image/jpeg', q); while (data.length > 9000000 && q > .4) { q -= .1; data = o.toDataURL('image/jpeg', q); }
+      return { name: f.name.replace(/\.[^.]+$/, '') + '.jpg', type: 'image/jpeg', data: data.split(',')[1] };
+    });
+    return Promise.reject(new Error(/\.hwpx?$/i.test(f.name) ? '한글(HWP) 파일은 바로 볼 수 없습니다. 한글에서 [파일 → PDF로 저장하기] 한 뒤 그 PDF를 올려 주세요. (자동으로 그림으로 바뀌어 저장됩니다)' : f.name + ': 사진(JPG·PNG) 또는 PDF 파일만 올릴 수 있습니다.'));
+  }
   function loadFile(q, target){
     target.innerHTML = '<div class="loading">불러오는 중…</div>';
     fileGet(q).then(res => {
@@ -2678,6 +2706,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       const bin = atob(res.data), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
       const url = URL.createObjectURL(new Blob([u8], { type: res.type }));
       if (res.type === 'application/pdf' && (navigator.pdfViewerEnabled === false || /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent))) { pdfRender(u8, target, url); return; }
+      if (!/^image\//.test(res.type) && res.type !== 'application/pdf') { target.innerHTML = '<div class="box">이 파일(' + esc(res.name) + ')은 화면에서 바로 볼 수 없는 형식입니다. 관리자가 사진이나 PDF로 다시 올리면 바로 보입니다.</div><p><a href="' + url + '" download="' + esc(res.name) + '">파일 내려받기</a></p>'; return; }
       target.innerHTML = /^image\//.test(res.type) ? '<img src="' + url + '" alt="' + esc(res.name) + '">' : '<iframe src="' + url + '" title="' + esc(res.name) + '"></iframe><p><a href="' + url + '" target="_blank" rel="noopener">새 창에서 열기</a></p>';
     });
   }
@@ -3042,6 +3071,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     const V = { board:vBoard, roster:vRoster, dues:vDues, meet:vMeet, civic:vCivic, golf:vGolf, golfdues:vGolfDues, golfmem:vGolfMem, apply:vApply, inq:vInq }[tab];
     $('#m-main').innerHTML = (DEMO ? '<div class="demo">예시 화면입니다. 구글 시트(ENDPOINT)를 연결하면 실제 데이터가 보입니다.</div>' : '') + pwNudge() + V();
     { const b2 = $('#m-pw2'); if (b2) b2.addEventListener('click', () => { pwMode = true; render(); }); }
+    $$('[data-mfid]').forEach(v => loadFile({ kind:'meet', id: v.getAttribute('data-mfid') }, v));
   }
   /* 첫 화면: 정기모임 / 골프모임 두 원 */
   function setArea(a){ area = a; ss.set('yceo_area', a || null); tab = a === 'golf' ? 'golf' : 'meet'; render(); const r = root.getBoundingClientRect(); if (r.top < 0) window.scrollBy(0, r.top); }
@@ -3266,9 +3296,11 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       return '<article class="event' + (isPast ? ' past' : '') + (isNow ? ' now' : '') + '" data-mkey="' + a.key + '"><div class="ev-main">' + dateBox(a.date)
         + '<div><button type="button" class="ev-title" data-meet="' + a.key + '" aria-expanded="' + open + '">' + a.m + '월 정기모임 <span class="car">' + (open ? '▲' : '▶') + '</span></button>' + (isNow ? ' <span class="dday">' + (dd(a.date) > 0 ? 'D-' + dd(a.date) : 'D-DAY') + '</span>' : '') + (isNew('meet', md.updatedAt) ? NEW : '') + (isPast ? ' <span class="chip role">종료</span>' : '')
         + '<div class="meta">' + esc(md.time || '시간 미정') + ' · ' + esc(md.place || '장소 미정') + (md.program ? ' · 식순 있음' : '') + '</div>' + r.btns + (locked ? lockNote(a) : '') + '</div>' + (isNow && !locked ? nudge(a) : '') + r.counts + '</div>'
-        + (open ? '<div class="ev-detail"><div><h4>식순</h4>' + (md.program ? '<button type="button" class="doc" data-prog="' + a.key + '">📎 ' + esc(md.program.name) + ' 보기</button><div class="viewer" id="prog-' + a.key + '"></div>' : '<div class="box">식순이 아직 등록되지 않았습니다.</div>') + '</div>'
-          + '<div><h4>특이사항</h4><div class="box">' + (esc(md.notes) || '등록된 특이사항이 없습니다.') + '</div></div>'
-          + (A ? '<div class="admin-box" style="grid-column:1/-1"><h4>관리자 입력</h4><div class="grid"><label>시간<input class="ein" id="mt-' + a.key + '" value="' + esc(md.time) + '" placeholder="예: 18:30"></label><label>장소<input class="ein" id="mp-' + a.key + '" value="' + esc(md.place) + '" placeholder="예: ○○가든"></label><label>식순 파일<input type="file" id="mf-' + a.key + '" accept="image/*,application/pdf"></label></div>'
+        + (open ? '<div class="ev-detail"><div class="ev-note"><b>특이사항</b><span>' + (esc(md.notes) || '없음') + '</span></div><div class="ev-prog"><h4>식순' + ((md.files || []).length ? ' + 자료' : '') + '</h4>' + (md.program || (md.files || []).length ? (md.program ? '<div class="mfile"><div class="mf-t">📋 식순</div><div class="viewer" data-mfid="' + esc(md.program.id) + '"></div></div>' : '') + (md.files || []).map(f => '<div class="mfile"><div class="mf-t">📎 ' + esc(f.label || f.name) + '</div><div class="viewer" data-mfid="' + esc(f.id) + '"></div></div>').join('') : '<div class="box">식순이 아직 등록되지 않았습니다.</div>') + '</div>'
+          + (A ? '<div class="admin-box" style="grid-column:1/-1"><h4>관리자 입력</h4><div class="grid"><label>시간<input class="ein" id="mt-' + a.key + '" value="' + esc(md.time) + '" placeholder="예: 18:30"></label><label>장소<input class="ein" id="mp-' + a.key + '" value="' + esc(md.place) + '" placeholder="예: ○○가든"></label><label>식순 (사진·PDF)<input type="file" id="mf-' + a.key + '" accept="image/*,.pdf,.hwp,.hwpx"></label></div>'
+            + (md.program ? '<label class="mf-keep"><input type="checkbox" id="mpdel-' + a.key + '"> 지금 식순 지우기</label>' : '')
+            + '<div class="mf-add"><div class="mf-h">＋ 추가 자료 (여러 개 선택 가능 · 사진·PDF)</div>' + (md.files || []).map(f => '<label class="mf-keep"><input type="checkbox" data-mkeep="' + a.key + '" value="' + esc(f.id) + '" checked> ' + esc(f.label || f.name) + ' <span class="sub">(체크 해제 후 저장하면 삭제)</span></label>').join('') + '<input type="file" id="mx-' + a.key + '" multiple accept="image/*,.pdf,.hwp,.hwpx"></div>'
+            + '<p class="sub mf-tip">올린 사진·PDF는 자동으로 그림으로 바뀌어 저장되고, 회원 화면에서 바로 보입니다. 한글(HWP)은 한글에서 [파일 → PDF로 저장하기] 후 PDF를 올려 주세요.</p>'
             + '<label class="fl">특이사항<textarea class="ein" id="mn-' + a.key + '" rows="3">' + esc(md.notes) + '</textarea></label><div class="foot"><span class="note" id="ms-' + a.key + '"></span><button type="button" class="btn" data-msave="' + a.key + '">저장</button></div></div>' : '')
           + '<div class="ev-foldbar"><button type="button" class="ev-fold" data-meet="' + a.key + '">접기 ▲</button></div>'
           + '</div>' : '') + '</article>';
@@ -3475,8 +3507,9 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     if (d.a === 'gadd') { if (!val('g-date')) return flash('날짜를 입력하세요.'); return run(b, { action:'eventAdd', kind:'golf', item:{ title:val('g-title') || '골프모임', date:val('g-date'), time:val('g-time'), course:val('g-course'), fee:num(val('g-fee')), memo:val('g-memo') } }, '골프 일정을 추가했습니다.'); }
     if (d.a === 'gdadd') { if (!val('gd-date') || !num(val('gd-amt'))) return flash('일자와 금액을 입력하세요.'); return run(b, { action:'golfdueAdd', item:{ date:val('gd-date'), kind:val('gd-kind'), desc:val('gd-desc'), amount:num(val('gd-amt')) } }, '골프 회비 내역을 추가했습니다.'); }
     if (d.msave) {
-      const k = d.msave, f = $('#mf-' + k).files[0], st = $('#ms-' + k); b.disabled = true; st.textContent = f ? '식순 올리는 중…' : '저장하는 중…';
-      return readFile(f).then(file => call({ action:'meetSave', key:k, time:val('mt-' + k), place:val('mp-' + k), notes:$('#mn-' + k).value, file }))
+      const k = d.msave, f = $('#mf-' + k).files[0], xs = Array.from((($('#mx-' + k) || {}).files) || []), st = $('#ms-' + k); b.disabled = true; st.textContent = f || xs.length ? '파일을 그림으로 바꿔 올리는 중… (몇 초 걸립니다)' : '저장하는 중…';
+      const keep = $$('[data-mkeep="' + k + '"]').filter(x => x.checked).map(x => x.value), pdel = !!(($('#mpdel-' + k) || {}).checked);
+      return Promise.all([toImg(f)].concat(xs.map(toImg))).then(arr => call({ action:'meetSave', key:k, time:val('mt-' + k), place:val('mp-' + k), notes:$('#mn-' + k).value, file: arr[0], files: arr.slice(1).map((x, i) => Object.assign(x, { label: xs[i].name.replace(/\.[^.]+$/, '') })), keep, pdel }))
         .then(r => { b.disabled = false; if (!r.ok) { st.textContent = r.error; return; } flash('정기모임 정보를 저장했습니다.'); load(true); })
         .catch(err => { b.disabled = false; st.textContent = err.message; });
     }
