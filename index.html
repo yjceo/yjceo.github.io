@@ -1159,6 +1159,17 @@ body.app #yceo-mo{top:0!important}
 #yceo-m .ivb.on{background:#2e8b57;border-color:#2e8b57;color:#fff}
 #yceo-m .ivb.done{background:#e3f3e8;border-color:#2e8b57;color:#1d6436}
 #yceo-m .ivb.add{color:#2e8b57;border-style:dashed}
+#yceo-m .inv-card.inv-row{display:flex;align-items:center;flex-wrap:nowrap;gap:10px;padding:10px 14px}
+#yceo-m .inv-row .inv-t{font-size:15px;color:#1d4d33;white-space:nowrap;margin-right:auto;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#yceo-m .inv-ck{display:inline-flex!important;align-items:center;gap:6px;font-weight:800;font-size:14.5px;white-space:nowrap;cursor:pointer;width:auto!important;min-width:0!important;margin:0!important;color:#1d4d33}
+#yceo-m .inv-ck input{width:20px!important;height:20px!important;margin:0!important;accent-color:#2e8b57;flex:0 0 auto}
+#yceo-m .inv-ck.sm{font-size:12.5px;gap:4px}
+#yceo-m .inv-ck.sm input{width:15px!important;height:15px!important}
+#yceo-m button.chip{border:0;cursor:pointer;font-family:inherit;white-space:nowrap}
+#yceo-m .ivr{display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+#yceo-m .ivr .ivdt{width:118px!important;height:28px!important;font-size:12.5px!important;padding:2px 4px!important;margin:0!important}
+@media (max-width:900px){#yceo-m .ivr .ivdt{display:none!important}}
+@media (max-width:640px){#yceo-m .inv-card.inv-row{padding:10px 12px;gap:8px}#yceo-m .inv-row .inv-t{font-size:14.5px}}
 #yceo-m .ivd{display:flex;align-items:center;justify-content:center;gap:4px;margin:3px 0 0;font-size:11.5px;font-weight:700;color:#5b6b61;width:auto!important;min-width:0!important}
 #yceo-m .ivd span{white-space:nowrap}
 #yceo-m .ivd input.ein{width:116px!important;height:28px!important;font-size:12.5px!important;padding:2px 4px!important;margin:0!important}
@@ -3195,10 +3206,9 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   function invCard(){
     const me = (D.members || []).find(m => m.mine); if (!me) return '';
     const iv = invOf(me.row), past = duesYear < new Date().getFullYear();
-    const got = iv.h1 ? esc(md(iv.h1)) : '';
-    return '<div class="inv-card' + (iv.req ? ' on' : '') + '"><div class="inv-h"><b>🧾 ' + duesYear + '년 회비 계산서</b><span class="sub">'
-      + (iv.req ? '신청완료 ✓' + (got ? ' · 발급완료 ' + got : '') : '6/20, 12/20까지 신청한 업체만 발행') + '</span></div>'
-      + (past ? '' : '<button type="button" class="btn ' + (iv.req ? 'line ' : '') + 'inv-btn" data-invreq="' + (iv.req ? 0 : 1) + '">' + (iv.req ? '신청 취소' : '계산서 발급 신청') + '</button>') + '</div>';
+    return '<div class="inv-card inv-row' + (iv.req ? ' on' : '') + '"><b class="inv-t">🧾 ' + duesYear + '년 회비 계산서</b>'
+      + '<label class="inv-ck"><input type="checkbox" data-invck="me"' + (iv.req ? ' checked' : '') + (past ? ' disabled' : '') + '> 발급 신청</label>'
+      + (iv.h1 ? '<button type="button" class="chip ok inv-ok" data-invdt="' + esc(iv.h1) + '" title="발급일 ' + esc(iv.h1) + '">발급완료</button>' : '') + '</div>';
   }
   function invAdm(all){
     const rq = all.filter(m => invOf(m.row).req), n1 = rq.filter(m => invOf(m.row).h1).length, n2 = rq.filter(m => invOf(m.row).h2).length;
@@ -3206,9 +3216,10 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   }
   function invCell(m){
     const iv = invOf(m.row), r = m.row;
-    if (!iv.req) return '<td class="c inv"><button type="button" class="ivb add" data-invset="' + r + '" data-k="req" data-v="1" title="관리자가 대신 신청">＋ 신청</button>' + (iv.h1 || iv.h2 ? '<span class="sub">발행기록 있음</span>' : '') + '</td>';
-    return '<td class="c inv"><button type="button" class="ivb on" data-invset="' + r + '" data-k="req" data-v="0" title="눌러서 신청 취소">신청</button>'
-      + '<label class="ivd' + (iv.h1 ? ' done' : '') + '" title="발행일을 적으면 발급완료로 표시됩니다"><span>발행일' + (iv.h1 ? ' ✓' : '') + '</span><input type="date" class="ein" data-invd="' + r + '" data-k="h1" value="' + esc(iv.h1 || '') + '"><b class="ivt">' + (iv.h1 ? esc(md(iv.h1)) : '-') + '</b></label></td>';
+    return '<td class="c inv"><div class="ivr"><label class="inv-ck sm" title="계산서 신청"><input type="checkbox" data-invck="' + r + '"' + (iv.req ? ' checked' : '') + '> 신청</label>'
+      + (iv.h1 ? '<button type="button" class="chip ok inv-ok" data-invedit="' + r + '" title="발급일 ' + esc(iv.h1) + ' (PC에서 누르면 수정)">발급완료</button>'
+               : iv.req ? '<input type="date" class="ein ivdt" data-invd="' + r + '" data-k="h1" title="발급일을 넣으면 발급완료로 바뀝니다">' : '')
+      + '</div></td>';
   }
   /* 중간 입회(full): 낸 금액이 연회비보다 적어도 납부 완료로 봄 */
   const dst = (p, d) => p >= D.fee || (d && d.full && p > 0) ? ['paid','ok','납부 완료'] : p > 0 ? ['part','warn','분납'] : ['unpaid','bad','미납'];
@@ -3521,6 +3532,14 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   const run = (btn, body, ok) => { btn.disabled = true; return call(body).then(r => { btn.disabled = false; if (!r.ok) { flash(r.error); return; } if (ok) flash(ok); load(true); }); };
   const findApp = r => (D.apps || []).find(o => String(o.row) === String(r));
   const findMem = r => (D.members || []).find(o => String(o.row) === String(r));
+  /* 계산서 신청 체크박스 (회원: 본인 / 관리자: 해당 회원) */
+  root.addEventListener('change', e => {
+    const x = e.target; if (!x || !x.dataset || !x.dataset.invck) return;
+    const me = x.dataset.invck === 'me', body = me ? { action:'invReq', year:duesYear, req:x.checked } : { action:'invSet', year:duesYear, row:+x.dataset.invck, req:x.checked };
+    if (!me && !adm()) return;
+    x.disabled = true;
+    call(body).then(r => { x.disabled = false; if (!r.ok) { x.checked = !x.checked; return flash(r.error); } flash(x.checked ? '계산서 발급을 신청했습니다.' : '계산서 신청을 취소했습니다.'); load(true); });
+  });
   /* 계산서 발행일 입력 → 발급완료 (지우면 발급 표시 삭제) */
   root.addEventListener('change', e => {
     const x = e.target; if (!x || !x.dataset || !x.dataset.invd || !adm() || window.matchMedia('(max-width:900px)').matches) return;   // 발행일 기재는 PC에서만
@@ -3580,9 +3599,11 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     if (d.sure) { b.disabled = true; return setStatus(findApp(d.row), d.sure); }
     if (d.dsec) return goDsec(d.dsec);
     if (d.dv) { duesView = d.dv; if (d.y) duesYear = +d.y; return render(); }
+    if (d.invdt) return flash('계산서 발급일: ' + d.invdt);
     if (d.invreq !== undefined) return run(b, { action:'invReq', year:duesYear, req: d.invreq === '1' }, d.invreq === '1' ? '계산서 발급을 신청했습니다.' : '계산서 신청을 취소했습니다.');
     if (!adm() && d.a !== 'newpost') return;
     if (d.invf) { duesF = duesF === 'inv' ? '' : 'inv'; return render(); }
+    if (d.invedit) { const h = invOf(+d.invedit).h1 || ''; if (window.matchMedia('(max-width:900px)').matches) return flash('계산서 발급일: ' + h + ' (수정은 PC에서)'); b.outerHTML = '<input type="date" class="ein ivdt" data-invd="' + d.invedit + '" data-k="h1" value="' + esc(h) + '" title="날짜를 지우면 발급완료가 취소됩니다">'; return; }
     if (d.invset) {
       if (d.k === 'req' && d.v === '0' && !b.dataset.sure2) { b.dataset.sure2 = '1'; b.textContent = '취소?'; return; }
       const o = { action:'invSet', year:duesYear, row:+d.invset }; o[d.k] = d.v === '1';
