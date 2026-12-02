@@ -1137,6 +1137,12 @@ body.app #yceo-mo{top:0!important}
 #yceo-m .ico button small{display:none}
 #yceo-m .ico button{min-width:38px;width:38px;height:38px;padding:0;display:grid;place-items:center;font-size:19px}
 #yceo-m .ico button.up,#yceo-m .ico button.no{opacity:.4}
+/* 날짜 칸: NEW는 연월 위, 요일은 날짜 옆 (화) */
+#yceo-m .date .dnew{margin:0 0 4px;line-height:1}
+#yceo-m .date .dnew .new{margin:0}
+#yceo-m .date .d{white-space:nowrap}
+#yceo-m .date .d .wd{font-size:15px;font-weight:700;color:var(--muted);margin-left:2px;vertical-align:middle}
+@media (max-width:700px){#yceo-m .event .ev-main{grid-template-columns:84px 1fr!important}#yceo-m .event .date{padding-right:10px}#yceo-m .date .d{font-size:30px}#yceo-m .date .d .wd{font-size:13px}}
 /* 식순 보기 안내 (파란 글씨) */
 #yceo-m .event .prog-hint{display:inline-flex;align-items:center;vertical-align:middle;margin:0 0 0 6px;padding:3px 11px;border:1.5px solid #1f63d6;border-radius:999px;background:#eef4ff;color:#1f63d6;font-size:13px;font-weight:800;line-height:1.3;cursor:pointer;white-space:nowrap}
 #yceo-m .event .prog-hint:hover{background:#dbe8ff}
@@ -3255,7 +3261,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     const counts = '<div class="counts">' + [['yes',labels[0] + '명단'],['no',labels[1] + '명단'],['maybe',labels[2] + '명단']].map(x => '<button type="button" class="' + x[0] + '" data-list="' + key + '|' + x[0] + '">' + x[1] + '<b>' + c(x[0]) + '명</b></button>').join('') + '</div>';
     return { btns, counts };
   }
-  const dateBox = ds => { const d = new Date(ds + 'T00:00'); return '<div class="date"><div class="m">' + d.getFullYear() + '-' + pad(d.getMonth()+1) + '</div><div class="d">' + d.getDate() + '</div><div class="w">' + W[d.getDay()] + '요일</div></div>'; };
+  const dateBox = (ds, nw) => { const d = new Date(ds + 'T00:00'); return '<div class="date">' + (nw ? '<div class="dnew">' + NEW + '</div>' : '') + '<div class="m">' + d.getFullYear() + '-' + pad(d.getMonth()+1) + '</div><div class="d">' + d.getDate() + '<span class="wd">(' + W[d.getDay()] + ')</span></div></div>'; };
   function secondTue(y, m){ const dow = new Date(y, m-1, 1).getDay(); return y + '-' + pad(m) + '-' + pad(1 + ((2 - dow + 7) % 7) + 7); }
   const openMeet = new Set();
   function vMeet(){
@@ -3299,8 +3305,8 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     if (!yceoFired && up.length) { yceoFired = true; setTimeout(yceoBurst, 500); }
     const card = (a, isPast, isNow) => {
       const md = (D.meetings || []).find(x => x.id === a.key) || {}, locked = !isPast && dd(a.date) > 30, r = rsvpUI('m:' + a.key, isPast || locked), open = openMeet.has(a.key);
-      return '<article class="event' + (isPast ? ' past' : '') + (isNow ? ' now' : '') + '" data-mkey="' + a.key + '"><div class="ev-main">' + dateBox(a.date)
-        + '<div><button type="button" class="ev-title" data-meet="' + a.key + '" aria-expanded="' + open + '">' + a.m + '월 정기모임 <span class="car">' + (open ? '▲' : '▶') + '</span></button>' + (isNow ? ' <span class="dday">' + (dd(a.date) > 0 ? 'D-' + dd(a.date) : 'D-DAY') + '</span>' : '') + (isNew('meet', md.updatedAt) ? NEW : '') + (isPast ? ' <span class="chip role">종료</span>' : '') + ((md.program || (md.files || []).length) && !open ? ' <button type="button" class="prog-hint" data-meet="' + a.key + '">식순보기 ▶</button>' : '')
+      return '<article class="event' + (isPast ? ' past' : '') + (isNow ? ' now' : '') + '" data-mkey="' + a.key + '"><div class="ev-main">' + dateBox(a.date, isNew('meet', md.updatedAt))
+        + '<div><button type="button" class="ev-title" data-meet="' + a.key + '" aria-expanded="' + open + '">' + a.m + '월 정기모임 <span class="car">' + (open ? '▲' : '▶') + '</span></button>' + (isNow ? ' <span class="dday">' + (dd(a.date) > 0 ? 'D-' + dd(a.date) : 'D-DAY') + '</span>' : '') + (isPast ? ' <span class="chip role">종료</span>' : '') + ((md.program || (md.files || []).length) && !open ? ' <button type="button" class="prog-hint" data-meet="' + a.key + '">식순보기 ▶</button>' : '')
         + '<div class="meta">' + esc(md.time || '시간 미정') + ' · ' + esc(md.place || '장소 미정') + '</div>' + r.btns + (locked ? lockNote(a) : '') + '</div>' + (isNow && !locked ? nudge(a) : '') + r.counts + '</div>'
         + (open ? '<div class="ev-detail"><div class="ev-note"><b>특이사항</b><span>' + (esc(md.notes) || '없음') + '</span></div><div class="ev-prog"><h4>식순' + ((md.files || []).length ? ' + 자료' : '') + '</h4>' + (md.program || (md.files || []).length ? (md.program ? '<div class="mfile"><div class="mf-t">📋 식순</div><div class="viewer" data-mfid="' + esc(md.program.id) + '"></div></div>' : '') + (md.files || []).map(f => '<div class="mfile"><div class="mf-t">📎 ' + esc(f.label || f.name) + '</div><div class="viewer" data-mfid="' + esc(f.id) + '"></div></div>').join('') : '<div class="box">식순이 아직 등록되지 않았습니다.</div>') + '</div>'
           + (A ? '<div class="admin-box" style="grid-column:1/-1"><h4>관리자 입력</h4><div class="grid"><label>시간<input class="ein" id="mt-' + a.key + '" value="' + esc(md.time) + '" placeholder="예: 18:30"></label><label>장소<input class="ein" id="mp-' + a.key + '" value="' + esc(md.place) + '" placeholder="예: ○○가든"></label><label>식순 (사진·PDF)<input type="file" id="mf-' + a.key + '" accept="image/*,.pdf,.hwp,.hwpx"></label></div>'
@@ -3432,7 +3438,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     else if (old) list.splice(list.indexOf(old), 1);
     render(); flash('저장 중…'); if (nv === 'yes' && /^m:/.test(ev)) setTimeout(yceoBurst, 50);
     rsvpQ = rsvpQ.then(() => call({ action:'rsvp', event:ev, status:nv })).then(r => {
-      if (r && r.ok) { keepD(); flash(nv ? '저장됐어요 ✓' : '선택을 취소했어요 ✓'); return; }
+      if (r && r.ok) { keepD(); flash(nv ? '✓ 저장됐어요 · 명단에서 본인 이름을 꼭 확인하세요' : '선택을 취소했어요 ✓'); return; }
       const cur = mineOf(); if (cur) list.splice(list.indexOf(cur), 1); if (prev) list.push(prev);
       render(); flash((r && r.error) || '저장하지 못했습니다. 다시 눌러 주세요.');
     });
