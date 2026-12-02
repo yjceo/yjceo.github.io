@@ -2690,6 +2690,9 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     });
   }
 
+  /* 속도: 저장 응답에 새 데이터가 같이 오면 바로 화면 갱신 (다시 불러오지 않음) */
+  function gotData(r){ if (r && r.data && r.data.ok) { D = r.data; role = D.role; ss.set('yceo_role', role); keepD(); render(); } else load(true); }
+
   /* ================= 파일 ================= */
   function readFile(f){
     return new Promise((res, rej) => {
@@ -3538,7 +3541,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       render(); flash((r && r.error) || '저장하지 못했습니다. 다시 눌러 주세요.');
     });
   }
-  const run = (btn, body, ok) => { btn.disabled = true; return call(body).then(r => { btn.disabled = false; if (!r.ok) { flash(r.error); return; } if (ok) flash(ok); load(true); }); };
+  const run = (btn, body, ok) => { btn.disabled = true; return call(Object.assign({ withData:1 }, body)).then(r => { btn.disabled = false; if (!r.ok) { flash(r.error); return; } if (ok) flash(ok); gotData(r); }); };
   const findApp = r => (D.apps || []).find(o => String(o.row) === String(r));
   const findMem = r => (D.members || []).find(o => String(o.row) === String(r));
   /* 계산서 신청 체크박스 (회원: 본인 / 관리자: 해당 회원) */
@@ -3547,14 +3550,14 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     const me = x.dataset.invck === 'me', body = me ? { action:'invReq', year:duesYear, req:x.checked } : { action:'invSet', year:duesYear, row:+x.dataset.invck, req:x.checked };
     if (!me && !adm()) return;
     x.disabled = true;
-    call(body).then(r => { x.disabled = false; if (!r.ok) { x.checked = !x.checked; return flash(r.error); } flash(x.checked ? '계산서 발급을 신청했습니다.' : '계산서 신청을 취소했습니다.'); load(true); });
+    call(Object.assign({ withData:1 }, body)).then(r => { x.disabled = false; if (!r.ok) { x.checked = !x.checked; return flash(r.error); } flash(x.checked ? '계산서 발급을 신청했습니다.' : '계산서 신청을 취소했습니다.'); gotData(r); });
   });
   /* 계산서 발행일 입력 → 발급완료 (지우면 발급 표시 삭제) */
   root.addEventListener('change', e => {
     const x = e.target; if (!x || !x.dataset || !x.dataset.invd || !adm() || window.matchMedia('(max-width:900px)').matches) return;   // 발행일 기재는 PC에서만
     const o = { action:'invSet', year:duesYear, row:+x.dataset.invd }; o[x.dataset.k] = !!x.value; if (x.value) o.date = x.value;
     x.disabled = true;
-    call(o).then(r => { x.disabled = false; if (!r.ok) return flash(r.error); flash(x.value ? '발행일을 저장했습니다 (발급완료).' : '발행일을 지웠습니다.'); load(true); });
+    call(Object.assign({ withData:1 }, o)).then(r => { x.disabled = false; if (!r.ok) return flash(r.error); flash(x.value ? '발행일을 저장했습니다 (발급완료).' : '발행일을 지웠습니다.'); gotData(r); });
   });
   let qT;
   /* 금액 칸: 입력하면 1,000 단위 쉼표 자동 */
