@@ -2630,7 +2630,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     + '#yceo-mv .g-add{display:grid;grid-template-columns:1fr 1.3fr auto;gap:8px}#yceo-mv .g-add[hidden]{display:none}'
     + '@media (max-width:600px){#yceo-mv .g-add{grid-template-columns:1fr}}'
     + '#yceo-m .hub .hub-c{justify-content:center}'
-    + '#yceo-m .hub .hub-c .hub-k{position:absolute;top:23%;left:0;right:0;text-align:center;z-index:1}'
+    + '#yceo-m .hub .hub-c .hub-k{position:absolute;top:25%;left:0;right:0;text-align:center;z-index:1}'
     + '#yceo-m .hub .hub-c b{font-size:clamp(34px,4vw,42px);line-height:1.1;letter-spacing:-.02em}'
     + '#yceo-m .hub .hub-c em{position:absolute;bottom:21%;left:50%;transform:translateX(-50%);margin:0;white-space:nowrap;z-index:1}'
     + '#yceo-m .hub .hub-c.locked{cursor:not-allowed}#yceo-m .hub .hub-c.locked:hover{transform:none}#yceo-m .hub .hub-c.locked b,#yceo-m .hub .hub-c.locked .hub-k{opacity:.55}';
@@ -3247,7 +3247,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     $('#m-tabs').innerHTML = '';
     $('#m-main').innerHTML = (DEMO ? '<div class="demo">예시 화면입니다. 구글 시트(ENDPOINT)를 연결하면 실제 데이터가 보입니다.</div>' : '') + pwNudge()
       + '<div class="hub">'
-      + '<button type="button" class="hub-c club" data-go-area="club"><span class="hub-k">YCEO</span><b>정기모임</b><em>' + md(nm) + '</em>' + (pend ? '<i class="hub-n" title="처리할 신청·문의">' + pend + '</i>' : '') + '</button>'
+      + '<button type="button" class="hub-c club" data-go-area="club"><span class="hub-k">YJCEO</span><b>정기모임</b><em>' + md(nm) + '</em>' + (pend ? '<i class="hub-n" title="처리할 신청·문의">' + pend + '</i>' : '') + '</button>'
       + '<div class="hub-slot"><span class="hub-hole" aria-hidden="true"><i class="pin"></i></span>'
       + '<button type="button" class="hub-c golf' + (canGolf() ? '' : ' locked') + '" data-go-area="golf"' + (canGolf() ? '' : ' aria-disabled="true" title="골프회원 전용"') + '><span class="hub-k">GOLF</span><b>골프모임</b><em>' + (canGolf() ? md(ng) : '🔒 골프회원 전용') + '</em></button>'
       + '<span class="hub-lip" aria-hidden="true"></span></div>'
