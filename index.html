@@ -2762,10 +2762,14 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   var FDB = null;
   function fdb(){
     if (FDB) return FDB;
-    FDB = new Promise(ok => { try { const r = indexedDB.open('yceo-files', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); } catch (e) { ok(null); } });
+    /* PC에서 탭을 여러 개 열어 두면 보관함 열기가 멈출 수 있음 → 1.5초 안에 안 열리면 보관함 없이 서버에서 바로 받기 */
+    FDB = new Promise(ok => { let done = false; const fin = v => { if (!done) { done = true; ok(v); } }; setTimeout(() => fin(null), 1500);
+      try { const r = indexedDB.open('yceo-files', 1); r.onupgradeneeded = () => r.result.createObjectStore('f');
+        r.onsuccess = () => { const db = r.result; db.onversionchange = () => { try { db.close(); } catch (x) {} FDB = null; }; if (done) { try { db.close(); } catch (x) {} } else fin(db); };
+        r.onerror = () => fin(null); r.onblocked = () => fin(null); } catch (e) { fin(null); } });
     return FDB;
   }
-  function fdbGet(k){ return fdb().then(db => db ? new Promise(ok => { try { const t = db.transaction('f').objectStore('f').get(k); t.onsuccess = () => ok(t.result || null); t.onerror = () => ok(null); } catch (e) { ok(null); } }) : null); }
+  function fdbGet(k){ return fdb().then(db => db ? new Promise(ok => { setTimeout(() => ok(null), 1500); try { const t = db.transaction('f').objectStore('f').get(k); t.onsuccess = () => ok(t.result || null); t.onerror = () => ok(null); } catch (e) { ok(null); } }) : null); }
   function fdbPut(k, v){ fdb().then(db => { if (db) try { db.transaction('f', 'readwrite').objectStore('f').put(v, k); } catch (e) {} }); }
   function fileVer(q){
     if (q.id) return 'id' + q.id;
