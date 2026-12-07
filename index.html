@@ -2596,23 +2596,33 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()); };
   const toTime = s => { const t = Date.parse(String(s || '').replace(' ', 'T')); return isNaN(t) ? 0 : t; };
   const adm = () => role === 'admin';
-  /* ===== 권한 (2026-12-06): 총괄관리자 · 임원 · 회계 · 사진 · 일정 · 골프일정 · 입회 승인
-     화면에서 버튼을 숨기는 용도이며, 실제 허용 여부는 서버가 요청마다 다시 확인합니다. ===== */
-  const PERMS = [['관리자','총괄관리자','모든 화면 보기·생성·수정, 회원 권한 지정'],['승인','입회 승인','신규 회원 입회신청 확인·승인·반려'],['임원','임원','임원진 게시판 보기·글쓰기'],['회계','회계 담당','회비내역·골프 회비 장부·계산서 입력/수정'],['사진','사진 업로드 담당','활동 사진 올리기/삭제'],['일정','일정 담당','정기모임 일정·식순, 여주시 행사'],['골프일정','골프 일정 담당','골프 라운딩 일정 등록·삭제']];
-  const PERM_CHIP = { 관리자:'총괄', 승인:'승인', 임원:'임원진', 회계:'회계', 사진:'사진', 일정:'일정', 골프일정:'골프일정' };
-  const permArr = v => String(v || '').split(/[,\s·/]+/).filter(x => PERM_CHIP[x]);
+  /* ===== 페이지별 승인(편집) 권한 (2026-12-07)
+     보기는 모든 정회원, 권한이 있는 페이지에서만 등록·수정·삭제 버튼이 보입니다. 실제 허용 여부는 서버가 요청마다 다시 확인합니다.
+     임원진 게시판 보기는 협의회 직책(회장·부회장·감사·사무국장·고문·임원)이 있으면 자동입니다. ===== */
+  const PERMS = [['관리자','총괄관리자','모든 페이지 + 회원 권한 지정 + 홈페이지 글·공고','admin'],
+    ['정기모임','정기모임 일정','일정·장소·식순·자료, 참석 외부인사 추가','meet'],['회원명부','회원명부','회원 정보·직책·골프회원 지정, 서류 등록, 비밀번호 초기화','roster'],
+    ['회비','회비내역','회비 납부·찬조금·정기모임 통장·계산서','dues'],['행사','여주시 행사','행사 일정 등록·삭제','civic'],
+    ['게시판','게시판','글 수정·삭제','board'],['임원게시판','임원진 게시판','글 수정·삭제 (보기는 임원 자동)','execBoard'],
+    ['입회신청','입회신청 관리','신청서·서류 확인, 승인·반려','apply'],['문의함','문의함','문의 확인·처리','inq'],
+    ['골프일정','골프 라운딩 일정','골프 일정 등록·삭제','golfSched'],['골프회비','골프 회비','골프 회비·골프 통장','golfDues'],
+    ['활동사진','협의회 활동 사진','홈페이지 활동 사진 올리기·삭제','photo']];
+  const PERM_OLD = { 승인:['입회신청'], 회계:['회비','골프회비'], 일정:['정기모임','행사'], 사진:['활동사진'], 임원:[] };
+  const permArr = v => { const o = []; String(v || '').split(/[,\s·/]+/).forEach(x => (PERM_OLD[x] || [x]).forEach(y => { if (PERMS.some(p => p[0] === y) && o.indexOf(y) < 0) o.push(y); })); return o; };
   const can = k => adm() || !!(D && D.perms && D.perms[k]);
   const whoChips = () => adm() ? '<span class="chip role">' + (D && D.me && D.me.row ? '총괄관리자' : '관리자') + '</span>'
-    : '<span class="chip role">회원</span>' + [['approve','입회 승인'],['exec','임원'],['acct','회계 담당'],['photo','사진 담당'],['sched','일정 담당'],['golfSched','골프 일정 담당']].filter(x => can(x[0])).map(x => ' <span class="chip pm">' + x[1] + '</span>').join('');
-  /* 골프모임 입장: 골프회원 · 총괄관리자 (+ 업무상 골프 일정 담당 · 회계 담당) — 서버도 같은 기준으로 골프 일정을 내려줌 */
-  const canGolf = () => adm() || !!(D && D.me && (D.me.golfIn || D.me.golf)) || can('golfSched') || can('acct');
+    : '<span class="chip role">' + (can('officer') ? '임원' : '회원') + '</span>' + PERMS.slice(1).filter(p => can(p[3])).map(p => ' <span class="chip pm" title="' + p[1] + ' 편집 권한">' + p[1] + '</span>').join('');
+  /* 골프모임 입장: 골프회원 · 총괄관리자 (+ 골프 일정·골프 회비 권한) — 서버도 같은 기준으로 골프 일정을 내려줌 */
+  const canGolf = () => adm() || !!(D && D.me && (D.me.golfIn || D.me.golf)) || can('golfSched') || can('golfDues');
   const guestsOf = key => key.indexOf('m:') === 0 ? ((((D && D.meetings) || []).find(x => x.id === key.slice(2)) || {}).guests || []) : [];
   if (!document.getElementById('yceo-perm-css')) { const cs = document.createElement('style'); cs.id = 'yceo-perm-css'; cs.textContent = ''
     + '#yceo-mv .perm-h{margin:16px 0 8px!important}#yceo-mv .perm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}'
     + '#yceo-mv .perm-grid label{display:flex;gap:8px;align-items:flex-start;border:1px solid #dfe4df;border-radius:10px;padding:9px 11px;background:#fff;cursor:pointer}'
     + '#yceo-mv .perm-grid label:has(input:checked){border-color:#2f8a4a;background:#f1f9f3}#yceo-mv .perm-grid input{margin-top:4px}'
     + '#yceo-mv .perm-grid b{display:block;font-size:15px}#yceo-mv .perm-grid small{display:block;font-size:12.5px;color:#6b746e;line-height:1.4}'
-    + '@media (max-width:600px){#yceo-mv .perm-grid{grid-template-columns:1fr}}'
+    + '#yceo-mv .perm-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#yceo-mv .perm-grid label{padding:6px 9px;gap:7px;border-radius:8px;align-items:center}'
+    + '#yceo-mv .perm-grid input{margin:0;flex:none}#yceo-mv .perm-grid label>span{min-width:0}#yceo-mv .perm-grid b{font-size:14px;line-height:1.3}'
+    + '#yceo-mv .perm-grid small{font-size:11.5px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#yceo-mv .perm-h{margin:12px 0 6px!important}'
+    + '@media (max-width:900px){#yceo-mv .perm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:480px){#yceo-mv .perm-grid{grid-template-columns:1fr}}'
     + '#yceo-m .chip.pm{background:#eef0fb;color:#33407a}#yceo-m .chip.lock{background:#22513a;color:#fff}'
     + '#yceo-mv .rl .ext{background:#fdf8ee}#yceo-mv .chip.ext,#yceo-mv .rl .xt{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;background:#fdecc8;color:#8a5a00;margin-left:4px;vertical-align:1px}'
     + '#yceo-mv .rl .gx{margin-left:auto;font-size:12px;padding:2px 8px;border:1px solid #dfe4df;border-radius:999px;background:#fff;cursor:pointer}'
@@ -2847,7 +2857,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     if (can) wireDrop(v, mv.querySelector('.up-bar input'), f => doUp(o, kind, f, v));
   }
   /* ===== 서류 등록 (사업자등록증 · 공장등록증 · 명함): 본인 또는 관리자, 끌어다 놓기 가능 ===== */
-  const canUp = (o, k) => !!o && ['biz','fac','card'].indexOf(k) >= 0 && !!findMem(o.row) && (adm() || (D.me && D.me.row === o.row) || o.mine);
+  const canUp = (o, k) => !!o && ['biz','fac','card'].indexOf(k) >= 0 && !!findMem(o.row) && (can('roster') || (D.me && D.me.row === o.row) || o.mine);
   function dzHTML(k){ return '<div class="dz" tabindex="0" role="button" aria-label="' + KIND[k][1] + ' 파일 선택"><b>' + KIND[k][0] + '</b><strong><span class="t-desk">' + KIND[k][1] + ' 파일을 여기로 끌어다 놓으세요</span><span class="t-touch">' + KIND[k][1] + ' 사진을 찍거나 파일을 골라 주세요</span></strong><span><span class="t-desk">또는 눌러서 파일 선택 · </span>사진(JPG·PNG) 또는 PDF, 10MB 이하</span><input type="file" accept="image/*,application/pdf" hidden><div class="dz-btns"><span class="btn line sm">📁 파일 선택</span>' + '<label class="btn sm cam">📷 사진 찍어서 올리기<input type="file" accept="image/*" capture="environment" hidden></label>' + '</div></div>'; }
   function wireDrop(zone, input, fn){
     if (!zone) return;
@@ -2897,7 +2907,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     });
   }
   function showCard(m, editing){
-    const A = adm(), SELF = !A && !!D.me && +D.me.row === +m.row, CAN = A || SELF, E = CAN && editing;
+    const A = can('roster'), SELF = !!D.me && +D.me.row === +m.row && !A, CAN = A || SELF, E = CAN && editing;
     const ci = (f, ph) => '<input class="ein" data-f="' + f + '" value="' + esc(m[f]) + '"' + (ph ? ' placeholder="' + ph + '"' : '') + '>';
     const webA = m.web ? '<a href="' + esc(/^https?:/i.test(m.web) ? m.web : 'http://' + m.web) + '" target="_blank" rel="noopener">' + esc(m.web) + '</a>' : '-';
     const info = E
@@ -2908,12 +2918,12 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     openV(top(esc(m.name) + ' <span style="font-size:15px;color:var(--muted);font-weight:500">' + esc(m.position) + '</span>', esc(m.company))
       + '<div class="bcard"><div class="bc-l"><div class="img" id="mv-card">' + (m.card ? '' : '명함이 등록되지 않았습니다') + '</div></div>'
       + '<div class="bc-r">' + info + '</div></div>'
-      + (A ? '<div class="admin-box"><h4>회원 설정 (총괄관리자)</h4><div class="grid">'
+      + (A ? '<div class="admin-box"><h4>회원 설정</h4><div class="grid">'
         + '<label>협의회 직책<select class="ein" id="ms-title"><option value="">일반회원</option>' + TITLES.map(t => '<option' + (m.title === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label>'
         + '<label class="ck"><input type="checkbox" id="ms-golf"' + (m.golf ? ' checked' : '') + '> 골프회원</label>'
-        + '</div><h4 class="perm-h">권한 <small style="font-weight:500;color:#6b746e">— 여러 개 켤 수 있습니다</small></h4><div class="perm-grid">'
-        + PERMS.map(p => '<label><input type="checkbox" class="ms-perm" value="' + p[0] + '"' + (permArr(m.perm).indexOf(p[0]) >= 0 ? ' checked' : '') + '><span><b>' + p[1] + '</b><small>' + p[2] + '</small></span></label>').join('')
-        + '</div><div class="foot"><span class="note"></span><button type="button" class="btn" id="ms-save">저장</button></div></div>' : ''));
+        + '</div>' + (adm() ? '<h4 class="perm-h">페이지별 편집 권한 <small style="font-weight:500;color:#6b746e">— 보기는 누구나, 체크한 페이지만 등록·수정·삭제 (총괄관리자만 지정)</small></h4><div class="perm-grid">'
+        + PERMS.map(p => '<label title="' + p[1] + ': ' + p[2] + '"><input type="checkbox" class="ms-perm" value="' + p[0] + '"' + (permArr(m.perm).indexOf(p[0]) >= 0 ? ' checked' : '') + '><span><b>' + p[1] + '</b><small>' + p[2] + '</small></span></label>').join('')
+        + '</div>' : '') + '<div class="foot"><span class="note"></span><button type="button" class="btn" id="ms-save">저장</button></div></div>' : ''));
     const cz = mv.querySelector('#mv-card');
     $$('[data-cedit]', mv).forEach(x => x.addEventListener('click', () => showCard(m, x.getAttribute('data-cedit') === '1')));
     const cs = mv.querySelector('[data-csave]');
@@ -2937,13 +2947,13 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     if (A) mv.querySelector('#ms-save').addEventListener('click', function(){
       const b = this; b.disabled = true; note('저장하는 중…');
       const pl = $$('.ms-perm', mv).filter(x => x.checked).map(x => x.value);
-      call({ action:'setMember', row:m.row, title: mv.querySelector('#ms-title').value, golf: mv.querySelector('#ms-golf').checked, perms: pl })
+      call({ action:'setMember', row:m.row, title: mv.querySelector('#ms-title').value, golf: mv.querySelector('#ms-golf').checked, perms: adm() ? pl : undefined })
         .then(r => { b.disabled = false; if (!r.ok) return note(r.error); m.perm = pl.join(','); note('저장했습니다. 그 회원 화면에는 다시 불러올 때 반영됩니다.'); load(true); });
     });
   }
   function docBtn(o, k, label){ return '<button type="button" class="doc" data-doc="' + k + '"' + (o[k] ? '' : ' disabled') + '># 첨부 : ' + label + (o[k] ? ' 보기' : ' 없음') + '</button>'; }
   function showApp(o, editing){
-    const A = adm(), AP = can('approve'), SELF = !A && !!o && !!D.me && +D.me.row === +o.row, E = (A || SELF) && editing;
+    const A = can('apply') || can('roster'), AP = can('apply'), SELF = !A && !!o && !!D.me && +D.me.row === +o.row, E = (A || SELF) && editing;
     const st = o.status === '정회원' ? 'ok' : o.status === '반려' ? 'bad' : 'warn';
     const b = String(o.birth || '').split('-');
     const ed = (f, html, w) => E ? '<input class="ein" data-f="' + f + '" value="' + esc(o[f]) + '"' + (w ? ' style="flex:0 1 ' + w + 'px"' : '') + '>' : html;
@@ -3019,7 +3029,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   /* 모임 응답 명단 (참석 · 불참 · 미정 한눈에) */
   /* 이름 가나다순 · 정기모임 '참석'에는 외부인사 포함 (외부인사 추가·삭제는 총괄관리자만) */
   function showList(key, st, title, formOpen){
-    const all = (D.rsvps || []).filter(r => r.event === key), isMeet = key.indexOf('m:') === 0, mk = key.slice(2), A = adm(), gs = guestsOf(key);
+    const all = (D.rsvps || []).filter(r => r.event === key), isMeet = key.indexOf('m:') === 0, mk = key.slice(2), A = can('meet'), gs = guestsOf(key);
     const G = [['yes','참석'],['no','불참'],['maybe','미정']];
     const col = g => {
       const rs = all.filter(r => r.status === g[0]).map(r => ({ name:r.name, sub:r.company })).concat(g[0] === 'yes' ? gs.map(x => ({ name:x.name, sub:x.pos, ext:true, gid:x.id })) : [])
@@ -3053,7 +3063,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   /* 게시판 */
   function showPost(p, ex){
     if (!p) return;
-    const A = adm(), FK = ex ? 'execpost' : 'post';
+    const A = can(ex ? 'execBoard' : 'board'), FK = ex ? 'execpost' : 'post';
     const imgs = (p.files || []).filter(f => /^image\//.test(f.type)), oth = (p.files || []).filter(f => !/^image\//.test(f.type));
     openV(top(esc(p.title), esc(p.author) + ' · ' + new Date(p.createdAt).toLocaleDateString('ko-KR'))
       + '<div class="post-body">' + esc(p.body) + '</div>'
@@ -3176,8 +3186,8 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     if (area === 'golf') return [['golf','골프 일정'],['golfdues','골프 회비'],['golfmem','골프 회원']];
     const t = [['meet','정기모임 일정'],['roster','회원명부'],['dues','회비내역'],['civic','여주시 행사'],['board','게시판']];
     if (can('exec')) t.push(['exec','🔒 임원진 게시판']);
-    if (can('approve')) t.push(['apply','입회신청 관리']);
-    if (adm()) t.push(['inq','문의함']);
+    if (can('apply')) t.push(['apply','입회신청 관리']);
+    if (can('inq')) t.push(['inq','문의함']);
     return t;
   }
   function newIn(t){
@@ -3227,7 +3237,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     const meets = []; for (const yy of [y, y+1]) for (const mm of [2,4,6,8,10,12]) meets.push(secondTue(yy, mm));
     const nm = meets.filter(d => d >= t)[0], ng = (D.golf || []).map(x => x.date).filter(d => d >= t).sort()[0];
     const md = d => { if (!d) return '예정된 일정 없음'; const p = String(d).split('-'); return '다음 모임 ' + (+p[1]) + '월 ' + (+p[2]) + '일'; };
-    const pend = (can('approve') ? (D.apps || []).filter(a => a.status === '접수').length : 0) + (adm() ? inqN() : 0);
+    const pend = (can('apply') ? (D.apps || []).filter(a => a.status === '접수').length : 0) + (can('inq') ? inqN() : 0);
     $('#m-who').innerHTML = whoChips() + ' <span>' + esc(D.me.name || '') + ' 님, 어느 모임으로 갈까요?</span>' + (DEMO ? ' <span>· 예시 화면</span>' : '') + pwBtn() + ' <button type="button" class="btn ghost" id="m-out">로그아웃</button>';
     $('#m-out').addEventListener('click', () => logout()); bindPwBtn();
     $('#m-tabs').innerHTML = '';
@@ -3258,7 +3268,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   }
   /* 임원진 게시판: 임원 · 총괄관리자만 (글 목록 자체를 서버가 이 사람들에게만 보냄) */
   function vExec(){
-    if (!can('exec')) return bar('임원진 게시판', '') + empty('임원과 총괄관리자만 볼 수 있습니다');
+    if (!can('exec')) return bar('임원진 게시판', '') + empty('협의회 임원만 볼 수 있습니다');
     const list = (D.execPosts || []).slice().sort((a,b) => b.createdAt - a.createdAt).filter(p => !qExec || (p.title + p.body + p.author).indexOf(qExec) >= 0);
     return bar('<span class="chip lock">🔒 임원 전용</span> 임원진 게시판', '임원진 모임 일정·안건과 내부 논의를 올리는 곳입니다. 임원과 총괄관리자에게만 보입니다.', '<button type="button" class="btn" data-a="newexec">글쓰기</button>')
       + '<div class="m-tool"><input class="m-inp" id="q-exec" type="search" placeholder="제목, 내용, 작성자로 검색" value="' + esc(qExec) + '"></div>'
@@ -3266,13 +3276,13 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
         : empty(qExec ? '검색 결과가 없습니다' : '아직 올라온 글이 없습니다', qExec ? '' : '임원진 모임 안내를 첫 글로 남겨 주세요.'));
   }
   function icons(m){
-    const can = adm() || m.mine;
-    if (!can) return '<span class="ro">본인만</span>';
-    return '<div class="ico">' + (adm() ? '<button type="button" title="신청서" aria-label="신청서 보기" data-app="' + m.row + '">📝<small>신청서</small></button>' : '<button type="button" title="내 입회신청서 (보기·수정)" aria-label="내 입회신청서" data-myapp="1">📝<small>신청서</small></button>')
+    const ok = can('roster') || m.mine;
+    if (!ok) return '<span class="ro">본인만</span>';
+    return '<div class="ico">' + (can('roster') && !m.mine ? '<button type="button" title="신청서" aria-label="신청서 보기" data-app="' + m.row + '">📝<small>신청서</small></button>' : '<button type="button" title="내 입회신청서 (보기·수정)" aria-label="내 입회신청서" data-myapp="1">📝<small>신청서</small></button>')
       + ['biz','fac','card'].map(k => m[k]
           ? '<button type="button" title="' + KIND[k][1] + ' 보기 (파일을 끌어다 놓으면 교체)" aria-label="' + KIND[k][1] + ' 보기" data-file="' + k + '" data-row="' + m.row + '" data-drop="' + k + '" class="has">' + KIND[k][0] + '<small>' + ({biz:'사업자',fac:'공장',card:'명함'})[k] + ' ✓</small></button>'
           : '<button type="button" class="up" title="' + KIND[k][1] + ' 등록 (누르거나 파일을 끌어다 놓으세요)" aria-label="' + KIND[k][1] + ' 등록" data-up="' + k + '" data-row="' + m.row + '" data-drop="' + k + '">' + KIND[k][0] + '<small>' + ({biz:'사업자',fac:'공장',card:'명함'})[k] + '<em>미제출</em></small><i>+</i></button>').join('')
-      + (adm() ? '<button type="button" title="비밀번호 초기화" aria-label="비밀번호 초기화" data-pw="' + m.row + '">🔑<small>비번</small></button>' : '') + '</div>';
+      + (can('roster') ? '<button type="button" title="비밀번호 초기화" aria-label="비밀번호 초기화" data-pw="' + m.row + '">🔑<small>비번</small></button>' : '') + '</div>';
   }
   function vRoster(){
     const all = (D.members || []), list = all.filter(m => !qRoster || [m.name, m.company, m.product, m.ind, m.position, m.title].join(' ').indexOf(qRoster) >= 0)
@@ -3280,9 +3290,9 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     const nOff = list.filter(m => titleRank(m) < 99).length, grp = (t, n) => '<tr class="grp"><td colspan="5">' + t + ' <span>' + n + '명</span></td></tr>';
     return bar('회원명부', '회원명이나 회사명을 누르면 명함이 보입니다. 정회원 ' + all.length + '명')
       + '<div class="m-tool"><input class="m-inp" id="q-roster" type="search" placeholder="회원명, 회사명, 생산품으로 검색" value="' + esc(qRoster) + '"></div>'
-      + '<div class="legend">' + (adm() ? '<span>📝 신청서</span>' : '') + '<span>🏢 사업자등록증</span><span>🏭 공장등록증</span><span>📇 명함</span>' + (adm() ? '<span>🔑 비밀번호 초기화</span>' : '') + '</div>'
+      + '<div class="legend">' + (can('roster') ? '<span>📝 신청서</span>' : '') + '<span>🏢 사업자등록증</span><span>🏭 공장등록증</span><span>📇 명함</span>' + (can('roster') ? '<span>🔑 비밀번호 초기화</span>' : '') + '</div>'
       + (list.length ? '<div class="m-tbl tight roster"><table><thead><tr><th>회원명 / 직책</th><th>회사명</th><th>주생산품</th><th>연락처</th><th>관리</th></tr></thead><tbody>'
-        + list.map((m, i) => (i === 0 && nOff ? grp('임원진', nOff) : '') + (i === nOff && nOff && i < list.length ? grp('일반회원', list.length - nOff) : '') + '<tr' + (m.mine ? ' class="mine"' : '') + '><td><button type="button" class="lk" data-card="' + m.row + '">' + esc(m.name) + '</button>' + (m.position ? '<span class="pos">' + esc(m.position) + '</span>' : '') + (m.title ? ' <span class="chip role">' + esc(m.title) + '</span>' : '') + (m.golf && (adm() || (D.me && D.me.golf)) ? ' <span class="chip golf">골프</span>' : '') + (adm() ? permArr(m.perm).map(x => ' <span class="chip pm" title="' + PERMS.find(p => p[0] === x)[1] + ' 권한">' + PERM_CHIP[x] + '</span>').join('') : '') + (isNew('roster', toTime(m.approvedAt)) ? NEW : '') + '</td>'
+        + list.map((m, i) => (i === 0 && nOff ? grp('임원진', nOff) : '') + (i === nOff && nOff && i < list.length ? grp('일반회원', list.length - nOff) : '') + '<tr' + (m.mine ? ' class="mine"' : '') + '><td><button type="button" class="lk" data-card="' + m.row + '">' + esc(m.name) + '</button>' + (m.position ? '<span class="pos">' + esc(m.position) + '</span>' : '') + (m.title ? ' <span class="chip role">' + esc(m.title) + '</span>' : '') + (m.golf && (adm() || (D.me && D.me.golf)) ? ' <span class="chip golf">골프</span>' : '') + (can('roster') ? permArr(m.perm).map(x => ' <span class="chip pm" title="' + PERMS.find(p => p[0] === x)[2] + '">' + PERMS.find(p => p[0] === x)[1] + '</span>').join('') : '') + (isNew('roster', toTime(m.approvedAt)) ? NEW : '') + '</td>'
           + '<td class="nowrap"><button type="button" class="lk" data-card="' + m.row + '">' + esc(m.company) + '</button></td><td class="wrap prod">' + esc(m.product) + '</td><td class="nowrap ph">' + esc(m.phone || '-') + '</td><td>' + icons(m) + '</td></tr>').join('')
         + '</tbody></table></div>' : empty(all.length ? '검색 결과가 없습니다' : '아직 정회원이 없습니다', all.length ? '' : '입회신청 관리에서 승인하면 이곳에 자동으로 올라옵니다.'));
   }
@@ -3332,7 +3342,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     return { list: inY, inn: inY.reduce((s,x) => s + (+x.inn || 0), 0), out: inY.reduce((s,x) => s + (+x.out || 0), 0), end: upto.length ? upto[upto.length - 1].run : 0, last: upto.length ? String(upto[upto.length - 1].date).slice(0, 10) : '' };
   }
   function ledger(acct, y){
-    const A = can('acct'), all = bankAll(acct), f = bankF[acct];
+    const A = can(acct === 'golf' ? 'golfDues' : 'dues'), all = bankAll(acct), f = bankF[acct];
     const list = all.filter(x => (!y || String(x.date).indexOf(String(y)) === 0) && (!f || (f === '입금' ? +x.inn : f === '출금' ? +x.out : x.cat === f))).reverse();
     const cats = BANK_CAT[acct];
     return '<div class="m-tool"><select class="m-inp bank-f" data-acct="' + acct + '" style="flex:0 1 200px"><option value="">전체 (' + (y ? y + '년 ' : '') + all.filter(x => !y || String(x.date).indexOf(String(y)) === 0).length + '건)</option><option' + (f === '입금' ? ' selected' : '') + '>입금</option><option' + (f === '출금' ? ' selected' : '') + '>출금</option>'
@@ -3346,7 +3356,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   }
   function vDues(){
     const byName = (a,b) => (a.former ? 1 : 0) - (b.former ? 1 : 0) || String(a.name).localeCompare(String(b.name), 'ko', { numeric:true });
-    const A = can('acct'), all = yMem(duesYear).slice().sort(byName), fee = D.fee;
+    const A = can('dues'), all = yMem(duesYear).slice().sort(byName), fee = D.fee;
     const got = all.reduce((s,m) => s + (+duesOf(m.row).paid || 0), 0), total = all.reduce((s,m) => s + due(duesOf(m.row)), 0), spon = sponSum(duesYear), spl = sponY(duesYear);
     const bk = bankY('club', duesYear);
     const yrs = duesYears();
@@ -3429,7 +3439,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   function secondTue(y, m){ const dow = new Date(y, m-1, 1).getDay(); return y + '-' + pad(m) + '-' + pad(1 + ((2 - dow + 7) % 7) + 7); }
   const openMeet = new Set();
   function vMeet(){
-    const A = can('sched'), y = new Date().getFullYear(), t = today(), all = [];
+    const A = can('meet'), y = new Date().getFullYear(), t = today(), all = [];
     for (const yy of [y-1, y, y+1]) for (const mm of [2,4,6,8,10,12]) all.push({ key: yy + '-' + pad(mm), date: secondTue(yy, mm), m: mm });
     const up = all.filter(a => a.date >= t).slice(0, 3), past = all.filter(a => a.date < t).slice(-2).reverse();
     const dd = ds => Math.round((new Date(ds + 'T00:00') - new Date(t + 'T00:00')) / 864e5);
@@ -3473,7 +3483,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
         + '<div><button type="button" class="ev-title" data-meet="' + a.key + '" aria-expanded="' + open + '">' + a.m + '월 정기모임 <span class="car">' + (open ? '▲' : '▶') + '</span></button>' + (isNow ? ' <span class="dday">' + (dd(a.date) > 0 ? 'D-' + dd(a.date) : 'D-DAY') + '</span>' : '') + (isPast ? ' <span class="chip role">종료</span>' : '') + ((md.program || (md.files || []).length) && !open ? ' <button type="button" class="prog-hint" data-meet="' + a.key + '">식순보기 ▶</button>' : '')
         + '<div class="meta">' + esc(md.time || '시간 미정') + ' · ' + esc(md.place || '장소 미정') + '</div>' + r.btns + (locked ? lockNote(a) : '') + '</div>' + (isNow && !locked ? nudge(a) : '') + r.counts + '</div>'
         + (open ? '<div class="ev-detail"><div class="ev-note"><b>특이사항</b><span>' + (esc(md.notes) || '없음') + '</span></div><div class="ev-prog"><h4>식순' + ((md.files || []).length ? ' + 자료' : '') + '</h4>' + (md.program || (md.files || []).length ? (md.program ? '<div class="mfile"><div class="mf-t">📋 식순</div><div class="viewer" data-mfid="' + esc(md.program.id) + '"></div></div>' : '') + (md.files || []).map(f => '<div class="mfile"><div class="mf-t">📎 ' + esc(f.label || f.name) + '</div><div class="viewer" data-mfid="' + esc(f.id) + '"></div></div>').join('') : '<div class="box">식순이 아직 등록되지 않았습니다.</div>') + '</div>'
-          + (A ? '<div class="admin-box" style="grid-column:1/-1"><h4>일정 입력 (일정 담당)</h4><div class="grid"><label>시간<input class="ein" id="mt-' + a.key + '" value="' + esc(md.time) + '" placeholder="예: 18:30"></label><label>장소<input class="ein" id="mp-' + a.key + '" value="' + esc(md.place) + '" placeholder="예: ○○가든"></label><label>식순 (사진·PDF)<input type="file" id="mf-' + a.key + '" accept="image/*,.pdf,.hwp,.hwpx"></label></div>'
+          + (A ? '<div class="admin-box" style="grid-column:1/-1"><h4>정기모임 정보 입력</h4><div class="grid"><label>시간<input class="ein" id="mt-' + a.key + '" value="' + esc(md.time) + '" placeholder="예: 18:30"></label><label>장소<input class="ein" id="mp-' + a.key + '" value="' + esc(md.place) + '" placeholder="예: ○○가든"></label><label>식순 (사진·PDF)<input type="file" id="mf-' + a.key + '" accept="image/*,.pdf,.hwp,.hwpx"></label></div>'
             + (md.program ? '<label class="mf-keep"><input type="checkbox" id="mpdel-' + a.key + '"> 지금 식순 지우기</label>' : '')
             + '<div class="mf-add"><div class="mf-h">＋ 추가 자료 (여러 개 선택 가능 · 사진·PDF)</div>' + (md.files || []).map(f => '<label class="mf-keep"><input type="checkbox" data-mkeep="' + a.key + '" value="' + esc(f.id) + '" checked> ' + esc(f.label || f.name) + ' <span class="sub">(체크 해제 후 저장하면 삭제)</span></label>').join('') + '<input type="file" id="mx-' + a.key + '" multiple accept="image/*,.pdf,.hwp,.hwpx"></div>'
             + '<p class="sub mf-tip">올린 사진·PDF는 자동으로 그림으로 바뀌어 저장되고, 회원 화면에서 바로 보입니다. 한글(HWP)은 한글에서 [파일 → PDF로 저장하기] 후 PDF를 올려 주세요.</p>'
@@ -3486,7 +3496,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       + '<div class="events">' + big.map((a, i) => card(a, false, i === 0)).join('') + '</div>' + (small.length ? '<h3 class="h-sub">다음 모임</h3><div class="ev-rows">' + small.map(a => row(a, false)).join('') + '</div>' : '') + '<h3 class="h-sub">지난 모임</h3><div class="ev-rows">' + past.map(a => openMeet.has(a.key) ? card(a, true) : row(a, true)).join('') + '</div>';
   }
   function evList(kind){
-    const A = can(kind === 'golf' ? 'golfSched' : 'sched'), t = today(), src = kind === 'golf' ? D.golf : D.civic, labels = kind === 'golf' ? ['참가','불참','미정'] : null;
+    const A = can(kind === 'golf' ? 'golfSched' : 'civic'), t = today(), src = kind === 'golf' ? D.golf : D.civic, labels = kind === 'golf' ? ['참가','불참','미정'] : null;
     const list = (src || []).slice().sort((a,b) => String(a.date).localeCompare(String(b.date)));
     const upc = list.filter(x => x.date >= t), past = list.filter(x => x.date < t).reverse().slice(0, 5);
     const card = (x, isPast) => { const r = rsvpUI(kind[0] + ':' + x.id, isPast, labels);
@@ -3496,7 +3506,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     return { upc: upc.map(x => card(x, false)).join(''), past: past.map(x => card(x, true)).join('') };
   }
   function vCivic(){
-    const A = can('sched'), L = evList('civic');
+    const A = can('civic'), L = evList('civic');
     return bar('여주시 행사', '식목일, 각종 축제 등 협의회 이름으로 참석하는 시 행사입니다. 참석 여부를 알려 주세요.')
       + (A ? '<div class="admin-box"><h4>행사 추가</h4><div class="m-tool">' + ['식목일 기념식','여주도자기축제','여주오곡나루축제','여주시민의 날','신년 인사회'].map(s => '<button type="button" class="btn line sm" data-cq="' + s + '">' + s + '</button>').join('') + '</div>'
         + '<div class="row-add"><input class="ein" id="c-title" placeholder="행사명"><input class="ein" type="date" id="c-date"><input class="ein" id="c-time" placeholder="시간"><input class="ein" id="c-place" placeholder="장소"><input class="ein" id="c-memo" placeholder="메모 (복장, 집결 장소)"><button type="button" class="btn sm" data-a="cadd">추가</button></div></div>' : '')
@@ -3513,7 +3523,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       + (L.past ? '<h3 class="h-sub">지난 라운딩</h3><div class="events">' + L.past + '</div>' : '');
   }
   function vGolfDues(){
-    const A = can('acct'), canSee = A || (D.me && D.me.golf), all = bankAll('golf');
+    const A = can('golfDues'), canSee = A || canGolf(), all = bankAll('golf');
     if (!canSee) return bar('골프 회비', '골프모임 통장 입출금 내역입니다.') + empty('골프회원만 볼 수 있습니다', '골프모임 가입은 사무국에 말씀해 주세요.');
     const ys = Array.from(new Set(all.map(x => String(x.date).slice(0,4)))).sort().reverse();
     const sumIn = all.reduce((s,x) => s + (+x.inn || 0), 0), sumOut = all.reduce((s,x) => s + (+x.out || 0), 0);
@@ -3523,7 +3533,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       + ledger('golf', golfY);
   }
   function vGolfMem(){
-    if (!(adm() || (D.me && D.me.golf))) return bar('골프 회원', '골프모임 회원 명단입니다.') + empty('골프회원만 볼 수 있습니다', '골프모임 가입은 사무국에 말씀해 주세요.');
+    if (!canGolf()) return bar('골프 회원', '골프모임 회원 명단입니다.') + empty('골프회원만 볼 수 있습니다', '골프모임 가입은 사무국에 말씀해 주세요.');
     const L = (D.members || []).filter(m => m.golf).sort(byOfficer);
     const tel = p => p ? '<a class="gm-tel" href="tel:' + esc(String(p).replace(/[^0-9]/g, '')) + '">' + esc(p) + '</a>' : '<span class="gm-tel none">연락처 없음</span>';
     return bar('골프 회원', '골프모임에 가입한 회원입니다. ' + (adm() ? '회원명부에서 회원명을 누르고 [골프회원]에 체크하면 추가·해제됩니다.' : '가입은 사무국에 말씀해 주세요.'))
@@ -3622,13 +3632,13 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   root.addEventListener('change', e => {
     const x = e.target; if (!x || !x.dataset || !x.dataset.invck) return;
     const me = x.dataset.invck === 'me', body = me ? { action:'invReq', year:duesYear, req:x.checked } : { action:'invSet', year:duesYear, row:+x.dataset.invck, req:x.checked };
-    if (!me && !can('acct')) return;
+    if (!me && !can('dues')) return;
     x.disabled = true;
     call(Object.assign({ withData:1 }, body)).then(r => { x.disabled = false; if (!r.ok) { x.checked = !x.checked; return flash(r.error); } flash(x.checked ? '계산서 발급을 신청했습니다.' : '계산서 신청을 취소했습니다.'); gotData(r); });
   });
   /* 계산서 발행일 입력 → 발급완료 (지우면 발급 표시 삭제) */
   root.addEventListener('change', e => {
-    const x = e.target; if (!x || !x.dataset || !x.dataset.invd || !can('acct') || window.matchMedia('(max-width:900px)').matches) return;   // 발행일 기재는 PC에서만
+    const x = e.target; if (!x || !x.dataset || !x.dataset.invd || !can('dues') || window.matchMedia('(max-width:900px)').matches) return;   // 발행일 기재는 PC에서만
     const o = { action:'invSet', year:duesYear, row:+x.dataset.invd }; o[x.dataset.k] = !!x.value; if (x.value) o.date = x.value;
     x.disabled = true;
     call(Object.assign({ withData:1 }, o)).then(r => { x.disabled = false; if (!r.ok) return flash(r.error); flash(x.value ? '발행일을 저장했습니다 (발급완료).' : '발행일을 지웠습니다.'); gotData(r); });
@@ -3669,35 +3679,39 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     if (d.app) return showApp(findApp(d.app) || findMem(d.app), false);
     if (d.myapp) return D.myApp ? showApp(D.myApp, false) : flash('입회신청서를 불러오지 못했습니다. 새로고침 후 다시 열어 주세요.');
     if (d.up) return showUp(findMem(d.row), d.up);
-    if (d.file) { const o = findMem(d.row) || findApp(d.row); return d.file === 'card' && !adm() && !(can('approve') && !findMem(d.row)) ? showCard(o) : showFile(o, d.file); }
+    if (d.file) { const o = findMem(d.row) || findApp(d.row); return d.file === 'card' && !adm() && !((can('apply') || can('roster')) && !findMem(d.row)) ? showCard(o) : showFile(o, d.file); }
     if (d.list) { const p = d.list.split('|'), k = p[0]; const title = k[0] === 'm' ? (+k.slice(7)) + '월 정기모임' : ((k[0] === 'g' ? D.golf : D.civic) || []).filter(x => x.id === k.slice(2)).map(x => x.title)[0] || '행사'; return showList(k, p[1], title); }
     if (d.v && b.parentElement.dataset.ev) { const ev = b.parentElement.dataset.ev, cur = b.getAttribute('aria-pressed') === 'true'; return rsvpNow(ev, cur ? '' : d.v); }
     if (d.snd) { sndOn = !sndOn; ls.set('yceo_snd', sndOn ? 1 : 0); if (sndOn) say('', '', '음성 안내를 켰어요.'); else try { speechSynthesis.cancel(); } catch (e) {} return render(); }
     if (d.meet) { openMeet.has(d.meet) ? openMeet.delete(d.meet) : openMeet.add(d.meet); return render(); }
     if (d.prog) { const md = (D.meetings || []).find(x => x.id === d.prog); return loadFile({ kind:'meet', id: md.program.id }, $('#prog-' + d.prog)); }
     if (d.cq) { $('#c-title').value = d.cq; return $('#c-date').focus(); }
-    if (d.ask) { if (!can('approve')) return;
+    if (d.ask) { if (!can('apply')) return;
       const cell = b.closest('[data-strow]'), o = findApp(d.row);
       const msg = d.ask === '정회원' ? o.name + ' 님을 정회원으로 승인할까요?' : d.ask === '반려' ? '반려할까요?' : '접수로 되돌릴까요?';
       cell.innerHTML = '<span class="ask">' + msg + '</span> <button type="button" class="btn sm" data-sure="' + d.ask + '" data-row="' + o.row + '">예</button> <button type="button" class="btn line sm" data-cancel="' + o.row + '">아니오</button>';
       return;
     }
     if (d.cancel) { const c = b.closest('[data-strow]'); c.innerHTML = stCell(findApp(d.cancel)); return; }
-    if (d.sure) { if (!can('approve')) return; b.disabled = true; return setStatus(findApp(d.row), d.sure); }
+    if (d.sure) { if (!can('apply')) return; b.disabled = true; return setStatus(findApp(d.row), d.sure); }
     if (d.dsec) return goDsec(d.dsec);
     if (d.dv) { duesView = d.dv; if (d.y) duesYear = +d.y; return render(); }
     if (d.invdt) return flash('계산서 발급일: ' + d.invdt);
     if (d.invreq !== undefined) return run(b, { action:'invReq', year:duesYear, req: d.invreq === '1' }, d.invreq === '1' ? '계산서 발급을 신청했습니다.' : '계산서 신청을 취소했습니다.');
     if (d.a === 'newpost') return editPost(null);
-    if (d.a === 'newexec') return can('exec') ? editPost(null, true) : flash('임원과 총괄관리자만 쓸 수 있습니다.');
+    if (d.a === 'newexec') return can('exec') ? editPost(null, true) : flash('협의회 임원만 쓸 수 있습니다.');
     if (d.del) {
-      const need = ['bankDel','sponDel','spendDel','golfdueDel'].indexOf(d.del) >= 0 ? can('acct') : d.del === 'eventDel' ? can(d.kind === 'golf' ? 'golfSched' : 'sched') : adm();
+      const bk = d.del === 'bankDel' ? ((D.bank || []).find(x => x.id === d.id) || {}).acct : '';
+      const need = d.del === 'bankDel' ? can(bk === 'golf' ? 'golfDues' : 'dues') : ['sponDel','spendDel'].indexOf(d.del) >= 0 ? can('dues') : d.del === 'golfdueDel' ? can('golfDues')
+        : d.del === 'eventDel' ? can(d.kind === 'golf' ? 'golfSched' : 'civic') : d.del === 'inqDel' ? can('inq') : adm();
       if (!need) return flash('이 항목을 지울 권한이 없습니다.');
       if (!b.dataset.sure2) { b.dataset.sure2 = '1'; b.textContent = '정말 삭제'; return; }
       return run(b, { action:d.del, kind:d.kind, id:d.id }, '삭제했습니다.');
     }
-    if (!can('acct') && (d.invf || d.invedit || d.invset || d.full || d.dsave || d.bkadd || ['snadd','spadd','gdadd'].indexOf(d.a) >= 0)) return;
-    if (!can('sched') && (d.msave || d.a === 'cadd')) return;
+    if (!can('dues') && (d.invf || d.invedit || d.invset || d.full || d.dsave || (d.bkadd && d.bkadd !== 'golf') || ['snadd','spadd'].indexOf(d.a) >= 0)) return;
+    if (!can('golfDues') && ((d.bkadd && d.bkadd === 'golf') || d.a === 'gdadd')) return;
+    if (!can('meet') && d.msave) return;
+    if (!can('civic') && d.a === 'cadd') return;
     if (!can('golfSched') && d.a === 'gadd') return;
     if (d.invf) { duesF = duesF === 'inv' ? '' : 'inv'; return render(); }
     if (d.invedit) { const h = invOf(+d.invedit).h1 || ''; if (window.matchMedia('(max-width:900px)').matches) return flash('계산서 발급일: ' + h + ' (수정은 PC에서)'); b.outerHTML = '<input type="date" class="ein ivdt" data-invd="' + d.invedit + '" data-k="h1" value="' + esc(h) + '" title="날짜를 지우면 발급완료가 취소됩니다">'; return; }
@@ -3707,7 +3721,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       return run(b, o, d.k === 'req' ? (o.req ? '계산서 신청으로 표시했습니다.' : '계산서 신청을 취소했습니다.') : (o[d.k] ? '발행 완료로 표시했습니다.' : '발행 표시를 지웠습니다.'));
     }
     if (d.full) { $('#dp' + d.full).value = won(D.fee); if (!$('#dd' + d.full).value) $('#dd' + d.full).value = today(); return; }
-    if (d.pw) return adm() ? showPw(findMem(d.pw)) : null;
+    if (d.pw) return can('roster') ? showPw(findMem(d.pw)) : null;
     if (d.dsave) return run(b, { action:'dues', year:duesYear, row:+d.dsave, paid:num($('#dp' + d.dsave).value), date:$('#dd' + d.dsave).value, full: !!($('#df' + d.dsave) || {}).checked }, '회비를 저장했습니다.');
     if (d.bkadd) {
       const a = d.bkadd, amt = num(val('bk-amt-' + a)), k = val('bk-kind-' + a);
