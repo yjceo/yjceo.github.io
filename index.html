@@ -2884,10 +2884,10 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     const n = v => +String(v || '').replace(/[^\d.-]/g, '') || 0, out = [];
     rows.slice(hi + 1).forEach(r => {
       const ds = String(r[iD] || ''), dm = ds.match(/(\d{4})\D{0,3}(\d{1,2})\D{0,3}(\d{1,2})/) || ds.match(/^(\d{4})(\d{2})(\d{2})/); if (!dm) return;
-      const tm = (String(iT >= 0 ? r[iT] : '') + ' ' + ds.slice(dm.index + dm[0].length)).match(/(\d{1,2}):(\d{2})/);
+      const tm = (String(iT >= 0 ? r[iT] : '') + ' ' + ds.slice(dm.index + dm[0].length)).match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
       const inn = n(r[iI]), outv = n(r[iO]); if (!inn && !outv) return;
       const who = iW >= 0 ? String(r[iW]).trim() : '', memo = iM >= 0 ? String(r[iM]).trim() : '', jy = iJ >= 0 ? String(r[iJ]).trim() : '';
-      out.push({ date: dm[1] + '-' + ('0' + dm[2]).slice(-2) + '-' + ('0' + dm[3]).slice(-2), time: tm ? ('0' + tm[1]).slice(-2) + ':' + tm[2] : '', who: who || jy, desc: memo || who || jy, inn: inn, out: outv, bal: iB >= 0 ? n(r[iB]) : '' });
+      out.push({ date: dm[1] + '-' + ('0' + dm[2]).slice(-2) + '-' + ('0' + dm[3]).slice(-2), time: tm ? ('0' + tm[1]).slice(-2) + ':' + tm[2] + (tm[3] ? ':' + tm[3] : '') : '', who: who || jy, desc: memo || who || jy, inn: inn, out: outv, bal: iB >= 0 ? n(r[iB]) : '' });
     });
     return out;
   }
@@ -2909,7 +2909,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
          · 은행에서 가져온 줄과 같으면 건너뜀
          · 직접 입력한 줄과 같으면 → 직접 입력 줄을 지우고 은행 거래로 바꿔 넣음 (적어 둔 내용·분류는 유지)
          · 파일 기간 안에서 은행에 없는 직접 입력 줄 중, 같은 날짜·금액의 은행 거래가 있는 줄 → 잘못 넣은 중복으로 보고 지움 */
-      const got = bankParse(rows), have = bankAll(acct), used = new Set(), add = [], del = [];
+      const got = bankParse(rows), have = bankAll(acct), used = new Set(), add = [], del = [], upd = [];
       const cut = s => String(s || '').toLowerCase().replace(/\(주\)|㈜|주식회사|\s/g, '');
       const mems = (D.members || []).concat(D.former || []);
       const whoOf = t => { t = cut(t); return mems.filter(m => (cut(m.name).length > 1 && t.indexOf(cut(m.name)) >= 0) || (cut(m.company).length > 1 && t.indexOf(cut(m.company)) >= 0)).map(m => String(m.row)); };
@@ -2924,11 +2924,11 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       };
       const sameDay = (h, x) => String(h.date).slice(0, 10) === x.date && (+h.inn || 0) === x.inn && (+h.out || 0) === x.out;
       got.forEach(x => {
-        const ok = (h, i) => !used.has(i) && sameDay(h, x) && (!h.time || !x.time || String(h.time).slice(0, 5) === x.time) && same(h, x);
+        const ok = (h, i) => !used.has(i) && sameDay(h, x) && (!h.time || !x.time || String(h.time).slice(0, 5) === x.time.slice(0, 5)) && same(h, x);
         let k = have.findIndex((h, i) => !h.manual && ok(h, i));
-        if (k >= 0) { used.add(k); return; }
+        if (k >= 0) { used.add(k); const h = have[k]; if (String(h.desc || '') !== String(x.desc || '')) upd.push({ h:h, x:x }); return; }
         k = have.findIndex((h, i) => h.manual && ok(h, i));
-        if (k >= 0) { used.add(k); const h = have[k]; del.push(h); add.push(Object.assign({}, x, { desc: h.desc || x.desc, cat: h.cat || '', fix: 1 })); return; }
+        if (k >= 0) { used.add(k); const h = have[k]; del.push(h); add.push(Object.assign({}, x, { cat: h.cat || '', fix: 1 })); return; }
         add.push(x);
       });
       const d0 = got.reduce((m, x) => x.date < m ? x.date : m, '9999'), d1 = got.reduce((m, x) => x.date > m ? x.date : m, '0000');
@@ -2936,17 +2936,20 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       extra.filter(h => got.some(x => sameDay(h, x))).forEach(h => del.push(h));
       const left = extra.filter(h => del.indexOf(h) < 0);
       const nFix = add.filter(x => x.fix).length, nNew = add.length - nFix, nDup = del.length - nFix;
-      if (!add.length && !del.length) { st(''); return flash('새 거래가 없습니다. (파일 ' + got.length + '건 모두 이미 있음)' + (left.length ? ' · 은행에 없는 직접 입력 ' + left.length + '건: ' + left.map(h => h.date + ' ' + h.desc).join(', ') : '')); }
+      if (!add.length && !del.length && !upd.length) { st(''); return flash('새 거래가 없습니다. (파일 ' + got.length + '건 모두 이미 있음)' + (left.length ? ' · 은행에 없는 직접 입력 ' + left.length + '건: ' + left.map(h => h.date + ' ' + h.desc).join(', ') : '')); }
       add.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
       const base = Math.max.apply(null, have.filter(h => !h.manual).map(h => +h.seq || 0).concat([0]));
       add.forEach((x, i) => { x.seq = base + i + 1; if (!x.cat) x.cat = bankGuess(acct, x); delete x.fix; });
       st('통장 내역을 맞추는 중…');
-      return del.reduce((p, h) => p.then(() => call({ action:'bankDel', id:h.id }).then(r => { if (!r.ok) throw new Error(r.error); })), Promise.resolve())
+      const chk = r => { if (!r.ok) throw new Error(r.error); };
+      return upd.reduce((p, u) => p.then(() => call({ action:'bankEdit', id:u.h.id, item:{ date:u.h.date, desc:u.x.desc, cat:u.h.cat || '', inn:+u.h.inn || 0, out:+u.h.out || 0 } }).then(chk)), Promise.resolve())
+        .then(() => del.reduce((p, h) => p.then(() => call({ action:'bankDel', id:h.id }).then(chk)), Promise.resolve()))
         .then(() => add.length ? call({ action:'bankAddMany', acct:acct, items:add, withData:1 }) : call({ action:'data' }).then(r => (r.ok === false ? r : { ok:true, data:r })))
         .then(r => {
           st(''); if (!r.ok) return flash(r.error);
           const msg = [];
           if (nNew) msg.push('새 거래 ' + nNew + '건 추가');
+          if (upd.length) msg.push('내용 ' + upd.length + '건을 은행 메모대로 수정');
           if (nFix) msg.push('직접 입력 ' + nFix + '건을 은행 거래로 교체');
           if (nDup) msg.push('은행에 없는 중복 ' + nDup + '건 삭제 (' + del.slice(nFix).map(h => h.desc).join(', ') + ')');
           flash(msg.join(' · ') + '.' + (left.length ? ' 은행에 없는 직접 입력 ' + left.length + '건은 남겨 둠: ' + left.map(h => h.date + ' ' + h.desc).join(', ') : '') + (nNew ? ' 분류를 확인해 주세요.' : '')); gotData(r);
@@ -3371,7 +3374,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   const pwNudge = () => D && D.me && D.me.row && D.me.mustChange ? '<div class="pw-nudge"><span>🔒 지금 <b>처음 비밀번호</b>를 쓰고 계십니다. 본인만 아는 비밀번호로 바꿔 주세요.</span><button type="button" class="btn sm" id="m-pw2">비밀번호 변경</button></div>' : '';
   const bindPwBtn = () => ['#m-pw'].forEach(x => { const b = $(x); if (b) b.addEventListener('click', () => { pwMode = true; render(); }); });
   /* 회비내역 하위 메뉴: 회비 납부내역 / 찬조(현금·물품) / 성금기탁(불우이웃돕기 후원) / 입출금내역 */
-  const DSEC = [['dues','회비 납부내역'],['spon','찬조'],['dona','성금기탁'],['bank','입출금내역']];
+  const DSEC = [['dues','회비 납부내역'],['bank','입출금내역'],['spon','찬조'],['dona','성금기탁']];
   function goDsec(k){ if (tab !== 'dues') { seen[tab] = Date.now(); ls.set('yceo_seen', seen); tab = 'dues'; ls.set('yceo_mtab', tab); } duesSec = k; duesView = 'year'; render(); }
   function tabsDef(){
     if (area === 'golf') return [['golf','골프 일정'],['golfdues','골프 회비'],['golfmem','골프 회원']];
@@ -3529,7 +3532,11 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   let bankF = { club:'', golf:'' }, golfY = '', bkEdit = '', gfEdit = '';   /* bkEdit·gfEdit: 지금 고치고 있는 통장·찬조금 줄 */
   function bankAll(acct){
     let bal = 0;
-    return (D.bank || []).filter(x => x.acct === acct).sort((a,b) => String(a.date).localeCompare(String(b.date)) || (+a.seq || 0) - (+b.seq || 0))
+    /* 은행 순서: 날짜 → 거래 시간 → (같은 시각이면 은행 잔액 흐름) → 순번. 화면은 이것을 뒤집어 최신 거래가 위 */
+    const tOf = x => String(x.time || ''), bOk = (a, b) => a.bal !== '' && a.bal != null && b.bal !== '' && b.bal != null && +a.bal + (+b.inn || 0) - (+b.out || 0) === +b.bal;
+    return (D.bank || []).filter(x => x.acct === acct).sort((a,b) => String(a.date).slice(0,10).localeCompare(String(b.date).slice(0,10))
+        || (tOf(a) && tOf(b) ? tOf(a).slice(0,5).localeCompare(tOf(b).slice(0,5)) || (bOk(a, b) ? -1 : bOk(b, a) ? 1 : tOf(a).localeCompare(tOf(b))) : 0)
+        || (+a.seq || 0) - (+b.seq || 0))
       .map(x => { bal += (+x.inn || 0) - (+x.out || 0); return Object.assign({}, x, { run: bal }); });
   }
   function bankY(acct, y){
@@ -3543,7 +3550,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     return '<div class="m-tool"><select class="m-inp bank-f" data-acct="' + acct + '" style="flex:0 1 200px"><option value="">전체 (' + (y ? y + '년 ' : '') + all.filter(x => !y || String(x.date).indexOf(String(y)) === 0).length + '건)</option><option' + (f === '입금' ? ' selected' : '') + '>입금</option><option' + (f === '출금' ? ' selected' : '') + '>출금</option>'
         + cats.입금.concat(cats.출금).map(c => '<option' + (f === c ? ' selected' : '') + '>' + c + '</option>').join('') + '</select></div>'
       + (A ? '<div class="admin-box row-add bank-add"><input class="ein" type="date" id="bk-date-' + acct + '"><select class="ein" id="bk-kind-' + acct + '"><option>출금</option><option>입금</option></select><select class="ein" id="bk-cat-' + acct + '">' + cats.출금.concat(cats.입금).map(c => '<option>' + c + '</option>').join('') + '</select><input class="ein" id="bk-desc-' + acct + '" placeholder="내용 (예: 6월 정기모임 식대)"><input class="ein" id="bk-amt-' + acct + '" inputmode="numeric" placeholder="금액"><button type="button" class="btn sm" data-bkadd="' + acct + '">추가</button></div>'
-        + '<label class="bk-drop" data-bkdrop="' + acct + '" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-4px 0 14px;padding:12px 16px;border:2px dashed #9fcbad;border-radius:10px;cursor:pointer;font-size:14.5px;color:#22513a"><b>📥 은행 거래내역 파일(엑셀)을 여기로 끌어다 놓으세요</b><span class="sub">또는 눌러서 파일 선택 · 새 거래만 자동으로 추가되고 이미 있는 거래는 건너뜁니다</span><b class="bk-st" style="color:#b45309;margin-left:auto"></b><input type="file" hidden accept=".xls,.xlsx,.csv" data-bkfile="' + acct + '"></label>' : '')
+        + '<label class="bk-drop" data-bkdrop="' + acct + '" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-4px 0 14px;padding:12px 16px;border:2px dashed #9fcbad;border-radius:10px;cursor:pointer;font-size:14.5px;color:#22513a"><b>📥 은행 거래내역 파일(엑셀)을 여기로 끌어다 놓으세요</b><span class="sub">또는 눌러서 파일 선택 · 은행 내역 기준으로 새 거래는 추가, 직접 입력·중복은 은행대로 정리됩니다</span><b class="bk-st" style="color:#b45309;margin-left:auto"></b><input type="file" hidden accept=".xls,.xlsx,.csv" data-bkfile="' + acct + '"></label>' : '')
       + (list.length ? '<div class="m-tbl tight bank cmp"><table><thead><tr><th>일자</th><th>내용</th><th>분류</th><th class="y-num">입금</th><th class="y-num">출금</th><th class="y-num">잔액</th>' + (A ? '<th></th>' : '') + '</tr></thead><tbody>'
         + list.map(x => A && bkEdit === x.id ? '<tr class="edit-row"><td><input class="ein" type="date" id="be-date" value="' + esc(String(x.date).slice(0,10)) + '" style="width:140px"></td>'
           + '<td><input class="ein" id="be-desc" value="' + esc(x.desc || x.who || '') + '" style="width:100%;min-width:160px"></td>'
@@ -3742,7 +3749,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     if (!canSee) return bar('골프 회비', '골프모임 통장 입출금 내역입니다.') + empty('골프회원만 볼 수 있습니다', '골프모임 가입은 사무국에 말씀해 주세요.');
     const ys = Array.from(new Set(all.map(x => String(x.date).slice(0,4)))).sort().reverse();
     const sumIn = all.reduce((s,x) => s + (+x.inn || 0), 0), sumOut = all.reduce((s,x) => s + (+x.out || 0), 0);
-    return bar('골프 회비', '골프모임 통장 입출금 내역입니다 (은행 거래내역 기준, 0원에서 시작한 누적 잔액). ' + (A ? '새 거래는 아래 입력줄로 추가합니다.' : ''),
+    return bar('골프 회비', '골프모임 통장 입출금 내역입니다 (은행 거래내역 기준, 0원에서 시작한 누적 잔액). ' + (A ? '새 거래는 아래 입력줄로 추가하거나, 골프 통장(국민 250501-04-331669) 거래내역 엑셀을 아래 칸에 끌어다 놓으세요.' : ''),
         '<select class="m-inp" id="golf-y" style="flex:0 1 120px" aria-label="연도 선택"><option value="">전체 연도</option>' + ys.map(y => '<option value="' + y + '"' + (golfY === y ? ' selected' : '') + '>' + y + '년</option>').join('') + '</select>')
       + '<div class="summary"><div class="sum"><span>현재 통장 잔액</span><b>' + won(sumIn - sumOut) + '원</b></div><div class="sum"><span>총 입금</span><b>' + won(sumIn) + '원</b></div><div class="sum"><span>총 출금</span><b>' + won(sumOut) + '원</b></div><div class="sum"><span>' + (golfY ? golfY + '년 입금 · 출금' : '거래 건수') + '</span><b>' + (golfY ? won(bankY('golf', golfY).inn) : all.length + '건') + '</b>' + (golfY ? '<span>출금 ' + won(bankY('golf', golfY).out) + '원</span>' : '') + '</div></div>'
       + ledger('golf', golfY);
