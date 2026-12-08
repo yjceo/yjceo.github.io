@@ -25,7 +25,7 @@
 html,body{margin:0;background:#f4f6f5}
 /* 앱에서는 첫 화면(홍보 페이지) 대신 회원 전용 화면만 */
 body.app #yceo-intro,body.app #yceo-walk,body.app #yceo-ring{display:none!important}
-body.app #yceo-mo .mo-close{display:none!important}
+body.app #yceo-mo .mo-close{top:calc(6px + env(safe-area-inset-top))!important}
 body.app #yceo-mo{top:0!important}
 #app-bar{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:2147483600;background:#0e2a2c;color:#fff;border-radius:14px;padding:14px 16px;box-shadow:0 12px 30px rgba(0,0,0,.28);font:15px/1.5 "Noto Sans KR","Apple SD Gothic Neo",sans-serif;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 #app-bar[hidden]{display:none}
@@ -3863,8 +3863,13 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     var m = document.querySelector('[data-member]'); if (m) m.click();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(openMembers, 50); }); else setTimeout(openMembers, 50);
-  /* '홈으로'·Esc로 닫혀도 다시 회원 화면으로 */
-  setInterval(function(){ var mo = document.getElementById('yceo-mo'); if (mo && mo.hidden && !document.getElementById('yceo-mv')?.offsetParent) openMembers(); }, 1500);
+  /* '✕ 홈으로'를 누르면 협의회 홈페이지를 보여 주고, 홈페이지의 '회원 전용'을 누르면 다시 회원 화면으로 */
+  var homeMode = false;
+  document.addEventListener('click', function(e){ var t = e.target; if (!t.closest) return;
+    if (t.closest('.mo-close')) { homeMode = true; setTimeout(function(){ window.scrollTo(0, 0); }, 30); }
+    else if (t.closest('[data-member], .nv-member')) homeMode = false; }, true);
+  /* 그 밖의 이유로 닫히면 다시 회원 화면으로 */
+  setInterval(function(){ if (homeMode) return; var mo = document.getElementById('yceo-mo'); if (mo && mo.hidden && !document.getElementById('yceo-mv')?.offsetParent) openMembers(); }, 1500);
 
   /* 2) 카카오톡·네이버 등 앱 안 브라우저: 설치·알림이 안 되므로 바깥 브라우저로 */
   if (inApp) {
