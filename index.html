@@ -2905,20 +2905,52 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     needXLSX().then(X => f.arrayBuffer().then(buf => {
       const wb = X.read(buf, { type:'array', cellDates:true }), rows = [];
       wb.SheetNames.slice(0, 1).forEach(sn => X.utils.sheet_to_json(wb.Sheets[sn], { header:1, raw:false, defval:'', dateNF:'yyyy-mm-dd hh:mm' }).forEach(r => rows.push(r)));
-      const got = bankParse(rows), have = bankAll(acct), used = new Set(), add = [];
+      /* 은행 파일이 기준: 같은 날짜·금액이라도 보낸분 이름이 다르면 다른 거래로 봄
+         · 은행에서 가져온 줄과 같으면 건너뜀
+         · 직접 입력한 줄과 같으면 → 직접 입력 줄을 지우고 은행 거래로 바꿔 넣음 (적어 둔 내용·분류는 유지)
+         · 파일 기간 안에서 은행에 없는 직접 입력 줄 중, 같은 날짜·금액의 은행 거래가 있는 줄 → 잘못 넣은 중복으로 보고 지움 */
+      const got = bankParse(rows), have = bankAll(acct), used = new Set(), add = [], del = [];
+      const cut = s => String(s || '').toLowerCase().replace(/\(주\)|㈜|주식회사|\s/g, '');
+      const mems = (D.members || []).concat(D.former || []);
+      const whoOf = t => { t = cut(t); return mems.filter(m => (cut(m.name).length > 1 && t.indexOf(cut(m.name)) >= 0) || (cut(m.company).length > 1 && t.indexOf(cut(m.company)) >= 0)).map(m => String(m.row)); };
+      const same = (h, x) => {
+        const bw = cut(x.who), ht = cut((h.who || '') + ' ' + (h.desc || ''));
+        if (!bw || !ht) return true;
+        if (h.who && cut(h.who) === bw) return true;
+        if (ht.indexOf(bw) >= 0 || bw.indexOf(cut(h.who || '#')) >= 0) return true;
+        const a = whoOf(x.who), b = whoOf(ht);
+        if (!b.length) return !h.manual || !/[가-힣]{2,}/.test(String(h.desc || '').replace(/연회비|회비|찬조금?|성금기탁|입금|출금|식대|정기모임|\d+월|일부|분납|수수료|이자/g, ''));
+        return a.some(r => b.indexOf(r) >= 0);
+      };
+      const sameDay = (h, x) => String(h.date).slice(0, 10) === x.date && (+h.inn || 0) === x.inn && (+h.out || 0) === x.out;
       got.forEach(x => {
-        const k = have.findIndex((h, i) => !used.has(i) && String(h.date).slice(0, 10) === x.date && (+h.inn || 0) === x.inn && (+h.out || 0) === x.out && (!h.time || !x.time || String(h.time).slice(0, 5) === x.time));
-        if (k >= 0) used.add(k); else add.push(x);
+        const ok = (h, i) => !used.has(i) && sameDay(h, x) && (!h.time || !x.time || String(h.time).slice(0, 5) === x.time) && same(h, x);
+        let k = have.findIndex((h, i) => !h.manual && ok(h, i));
+        if (k >= 0) { used.add(k); return; }
+        k = have.findIndex((h, i) => h.manual && ok(h, i));
+        if (k >= 0) { used.add(k); const h = have[k]; del.push(h); add.push(Object.assign({}, x, { desc: h.desc || x.desc, cat: h.cat || '', fix: 1 })); return; }
+        add.push(x);
       });
-      if (!add.length) { st(''); return flash('새 거래가 없습니다. (파일 ' + got.length + '건 모두 이미 있음)'); }
+      const d0 = got.reduce((m, x) => x.date < m ? x.date : m, '9999'), d1 = got.reduce((m, x) => x.date > m ? x.date : m, '0000');
+      const extra = have.filter((h, i) => h.manual && !used.has(i) && String(h.date).slice(0, 10) >= d0 && String(h.date).slice(0, 10) <= d1);
+      extra.filter(h => got.some(x => sameDay(h, x))).forEach(h => del.push(h));
+      const left = extra.filter(h => del.indexOf(h) < 0);
+      const nFix = add.filter(x => x.fix).length, nNew = add.length - nFix, nDup = del.length - nFix;
+      if (!add.length && !del.length) { st(''); return flash('새 거래가 없습니다. (파일 ' + got.length + '건 모두 이미 있음)' + (left.length ? ' · 은행에 없는 직접 입력 ' + left.length + '건: ' + left.map(h => h.date + ' ' + h.desc).join(', ') : '')); }
       add.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
       const base = Math.max.apply(null, have.filter(h => !h.manual).map(h => +h.seq || 0).concat([0]));
-      add.forEach((x, i) => { x.seq = base + i + 1; x.cat = bankGuess(acct, x); });
-      st('새 거래 ' + add.length + '건을 넣는 중…');
-      return call({ action:'bankAddMany', acct:acct, items:add, withData:1 }).then(r => {
-        st(''); if (!r.ok) return flash(r.error);
-        flash('새 거래 ' + add.length + '건을 넣었습니다' + (got.length > add.length ? ' (이미 있는 ' + (got.length - add.length) + '건은 건너뜀)' : '') + '. 분류를 확인해 주세요.'); gotData(r);
-      });
+      add.forEach((x, i) => { x.seq = base + i + 1; if (!x.cat) x.cat = bankGuess(acct, x); delete x.fix; });
+      st('통장 내역을 맞추는 중…');
+      return del.reduce((p, h) => p.then(() => call({ action:'bankDel', id:h.id }).then(r => { if (!r.ok) throw new Error(r.error); })), Promise.resolve())
+        .then(() => add.length ? call({ action:'bankAddMany', acct:acct, items:add, withData:1 }) : call({ action:'data' }).then(r => (r.ok === false ? r : { ok:true, data:r })))
+        .then(r => {
+          st(''); if (!r.ok) return flash(r.error);
+          const msg = [];
+          if (nNew) msg.push('새 거래 ' + nNew + '건 추가');
+          if (nFix) msg.push('직접 입력 ' + nFix + '건을 은행 거래로 교체');
+          if (nDup) msg.push('은행에 없는 중복 ' + nDup + '건 삭제 (' + del.slice(nFix).map(h => h.desc).join(', ') + ')');
+          flash(msg.join(' · ') + '.' + (left.length ? ' 은행에 없는 직접 입력 ' + left.length + '건은 남겨 둠: ' + left.map(h => h.date + ' ' + h.desc).join(', ') : '') + (nNew ? ' 분류를 확인해 주세요.' : '')); gotData(r);
+        });
     })).catch(e => { st(''); flash(e.message || '파일을 읽지 못했습니다.'); });
   }
   root.addEventListener('dragover', e => { const v = e.target.closest && e.target.closest('[data-bkdrop]'); if (!v) return; e.preventDefault(); v.style.background = '#e5efe8'; });
