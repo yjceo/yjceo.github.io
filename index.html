@@ -3080,14 +3080,16 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       return '<section class="rl-col ' + g[0] + (g[0] === st ? ' on' : '') + '"' + (g[0] === 'yes' && isMeet && (gs.length || A) ? ' data-span="1"' : '') + '><h3>' + g[1] + '<b>' + rs.length + '명</b></h3>'
         + (rs.length ? '<ol>' + rs.map(r => '<li' + (r.ext ? ' class="ext"' : '') + '><span class="nm">' + esc(r.name) + (r.ext ? '<span class="xt">외부</span>' : '') + '</span><span class="co">' + esc(r.sub || '-') + '</span>' + (r.ext && A ? '<button type="button" class="gx" data-gx="' + esc(r.gid) + '">삭제</button>' : '') + '</li>').join('') + '</ol>' : '<p class="none">없음</p>') + '</section>';
     };
-    /* 외부인사: 회원과 섞지 않고 불참·미정 아래에 따로 */
-    const yN = all.filter(r => r.status === 'yes').length, gsS = gs.slice().sort((x,y) => String(x.name).localeCompare(String(y.name), 'ko'));
+    /* 외부인사: 회원과 섞지 않고 불참·미정 아래에 따로, 직급순 (직함에 들어 있는 가장 구체적인 직급으로 판단, 같으면 이름순) */
+    const GR = ['국회의원','도지사','시장','군수','청장','이사장','회장','의장','부지사','부시장','부군수','부의장','도의원','시의원','의원','원장','실장','국장','본부장','관장','소장','센터장','지점장','과장','부장','차장','팀장','계장','주무관'];
+    const gRank = p => { p = String(p || ''); let k = -1, L = 0; GR.forEach((g, i) => { if (p.indexOf(g) >= 0 && g.length > L) { k = i; L = g.length; } }); return k < 0 ? GR.length : k; };
+    const yN = all.filter(r => r.status === 'yes').length, gsS = gs.slice().sort((x,y) => gRank(x.pos) - gRank(y.pos) || String(x.name).localeCompare(String(y.name), 'ko'));
     const gsec = isMeet && (gs.length || A) ? '<style>#yceo-mv .rl .gst{grid-column:2 / span 2;border-color:#e6cf9a}#yceo-mv .rl [data-span]{grid-row:span 2}@media (max-width:640px){#yceo-mv .rl .gst{grid-column:auto}#yceo-mv .rl [data-span]{grid-row:auto}}</style><section class="rl-col gst"><h3 style="color:#8a5a00;background:#fdf3dc">외부인사 (참석)<b>' + gs.length + '명</b></h3>'
       + (gsS.length ? '<ol>' + gsS.map(x => '<li class="ext"><span class="nm">' + esc(x.name) + '</span><span class="co">' + esc(x.pos || '-') + '</span>' + (A ? '<button type="button" class="gx" data-gx="' + esc(x.id) + '">삭제</button>' : '') + '</li>').join('') + '</ol>' : '<p class="none">없음</p>')
       + (A ? '<div class="g-add-wrap" style="margin:0;padding:10px 14px 14px;border-top:1px solid var(--line)"><button type="button" class="btn line" id="g-open">+ 외부인사 추가</button>'
           + '<div class="g-add" id="g-form"' + (formOpen ? '' : ' hidden') + '><input class="ein" id="g-name" maxlength="20" placeholder="이름 (예: 홍길동)"><input class="ein" id="g-pos" maxlength="40" placeholder="직함 (예: 여주시장)"><button type="button" class="btn" id="g-save">추가</button></div>'
           + '<span class="note"></span></div>' : '') + '</section>' : '';
-    openV(top(esc(title) + ' 응답 현황', '이름 가나다순' + (gs.length ? ' · 참석 회원 ' + yN + '명 + 외부인사 ' + gs.length + '명 = 총 ' + (yN + gs.length) + '명' : '')) + '<div class="rl">' + G.map(col).join('') + gsec + '</div>');
+    openV(top(esc(title) + ' 응답 현황', '회원 이름 가나다순' + (gs.length ? ' · 외부인사 직급순 · 참석 회원 ' + yN + '명 + 외부인사 ' + gs.length + '명 = 총 ' + (yN + gs.length) + '명' : '')) + '<div class="rl">' + G.map(col).join('') + gsec + '</div>');
     const reopen = keep => load(true).then(() => { if (!mv.hidden) { showList(key, st, title, keep); const n = mv.querySelector('#g-name'); if (keep && n) n.focus(); } });
     const go = mv.querySelector('#g-open');
     if (go) go.addEventListener('click', () => { const f = mv.querySelector('#g-form'); f.hidden = !f.hidden; if (!f.hidden) mv.querySelector('#g-name').focus(); });
