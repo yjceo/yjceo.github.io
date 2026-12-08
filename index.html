@@ -3503,7 +3503,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   }
   function invAdm(all){
     const rq = all.filter(m => invOf(m.row).req), n1 = rq.filter(m => invOf(m.row).h1).length, n2 = rq.filter(m => invOf(m.row).h2).length;
-    return '<div class="inv-adm" style="max-width:520px;background:#fff6dc;border:2px solid #e3a008;color:#4a3200;font-weight:700"><span>🧾 계산서 신청 <b style="color:#b45309;font-size:17px">' + rq.length + '곳</b></span><span class="sub" style="color:#6b5320;font-weight:700">발급완료 <b style="color:#1d6436">' + n1 + '곳</b></span><button type="button" class="btn sm" style="background:#d97706!important;border:0!important;color:#fff!important" data-invf="1">' + (duesF === 'inv' ? '전체 보기' : '신청 업체만 보기') + '</button></div>';
+    return '<div class="inv-adm" style="flex:0 0 auto;width:auto;max-width:100%;margin:0 0 0 auto;padding:6px 8px 6px 14px;gap:12px;font-size:14px;background:#fff6dc;border:2px solid #e3a008;color:#4a3200;font-weight:700"><span>🧾 계산서 신청 <b style="color:#b45309;font-size:15px">' + rq.length + '곳</b></span><span class="sub" style="color:#6b5320;font-weight:700">발급완료 <b style="color:#1d6436">' + n1 + '곳</b></span><button type="button" class="btn sm" style="background:#d97706!important;border:0!important;color:#fff!important" data-invf="1">' + (duesF === 'inv' ? '전체 보기' : '신청 업체만 보기') + '</button></div>';
   }
   function invCell(m){
     const iv = invOf(m.row), r = m.row;
@@ -3602,8 +3602,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       + '<p class="dsec-note">정기모임 통장(국민 250501-04-318521) 기준 · 0원에서 시작한 누적 잔액</p>'
       + ledger('club', duesYear)
       ) : (''
-      + (A ? invAdm(all) : '')
-      + '<div class="m-tool"><select class="m-inp" id="dues-f"><option value="">전체 (' + all.length + '명)</option><option value="paid"' + (duesF === 'paid' ? ' selected' : '') + '>납부 완료</option><option value="part"' + (duesF === 'part' ? ' selected' : '') + '>분납</option>' + (A ? '<option value="inv"' + (duesF === 'inv' ? ' selected' : '') + '>계산서 신청</option>' : '') + '<option value="unpaid"' + (duesF === 'unpaid' ? ' selected' : '') + '>미납</option></select><input class="m-inp" id="dues-q" type="search" placeholder="🔍 회원명·회사명 검색" value="' + esc(duesQ) + '" style="flex:0 1 280px;margin-left:auto"></div>'
+      + '<div class="m-tool" style="align-items:center"><select class="m-inp" id="dues-f"><option value="">전체 (' + all.length + '명)</option><option value="paid"' + (duesF === 'paid' ? ' selected' : '') + '>납부 완료</option><option value="part"' + (duesF === 'part' ? ' selected' : '') + '>분납</option>' + (A ? '<option value="inv"' + (duesF === 'inv' ? ' selected' : '') + '>계산서 신청</option>' : '') + '<option value="unpaid"' + (duesF === 'unpaid' ? ' selected' : '') + '>미납</option></select><input class="m-inp" id="dues-q" type="search" placeholder="🔍 회원명·회사명 검색" value="' + esc(duesQ) + '" style="flex:0 1 260px">' + (A ? invAdm(all) : '') + '</div>'
       + (all.length ? '<div class="m-tbl tight dues cmp"><table><thead><tr><th>회원명</th><th>회사명</th><th class="c">연회비</th><th class="c">납부액</th><th class="c">납부일</th><th class="c">상태</th>' + (A ? '<th class="c">계산서</th><th class="c">관리</th>' : '') + '</tr></thead><tbody>'
         + list.map(m => { const d = duesOf(m.row), s = dst(+d.paid || 0, d); const nt = d.note ? '<span class="sub dnote" title="' + esc(d.note) + '">※ ' + esc(d.note) + '</span>' : '';
           const dq = qNorm(m.name + ' ' + m.company);
