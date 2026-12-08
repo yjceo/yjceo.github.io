@@ -2614,7 +2614,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
      임원진 게시판 보기는 협의회 직책(회장·부회장·감사·사무국장·고문·임원)이 있으면 자동입니다. ===== */
   const PERMS = [['관리자','총괄관리자','모든 페이지 + 회원 권한 지정 + 홈페이지 글·공고','admin'],
     ['정기모임','정기모임 일정','일정·장소·식순·자료, 참석 외부인사 추가','meet'],['회원명부','회원명부','회원 정보·직책·골프회원 지정, 서류 등록, 비밀번호 초기화','roster'],
-    ['회비','회비내역','회비 납부·찬조금·정기모임 통장·계산서','dues'],['행사','여주시 행사','행사 일정 등록·삭제','civic'],
+    ['회비','회비내역','회비 납부·찬조·정기모임 통장·계산서','dues'],['행사','여주시 행사','행사 일정 등록·삭제','civic'],
     ['게시판','게시판','글 수정·삭제','board'],['임원게시판','임원진 게시판','글 수정·삭제 (보기는 임원 자동)','execBoard'],
     ['입회신청','입회신청 관리','신청서·서류 확인, 승인·반려','apply'],['문의함','문의함','문의 확인·처리','inq'],
     ['골프일정','골프 라운딩 일정','골프 일정 등록·삭제','golfSched'],['골프회비','골프 회비','골프 회비·골프 통장','golfDues'],
@@ -2929,6 +2929,54 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   const qNorm = s => String(s || '').toLowerCase().replace(/\(주\)|㈜|주식회사|\s/g, '');
   root.addEventListener('input', e => { const i = e.target; if (!i || i.id !== 'dues-q') return; duesQ = i.value; const q = qNorm(duesQ);
     $$('tr[data-q]', root).forEach(tr => { tr.style.display = !q || tr.getAttribute('data-q').indexOf(q) >= 0 ? '' : 'none'; }); });
+  /* 찬조·성금기탁 입력: 회원명·회사명 자동완성 + 금액/물품 전환 */
+  (function(){
+    if (!document.getElementById('yc-ac-css')) { const st = document.createElement('style'); st.id = 'yc-ac-css';
+      st.textContent = '.row-add.spon .ac-wrap{position:relative;flex:1 1 230px;min-width:190px}.row-add.spon .ac-wrap .ein{width:100%}'
+        + '.ac-list{position:absolute;left:0;right:0;top:calc(100% + 3px);z-index:50;background:#fff;border:1px solid #b9cdb9;border-radius:10px;box-shadow:0 8px 22px rgba(0,0,0,.13);max-height:280px;overflow:auto;padding:4px}'
+        + '.ac-list button{display:flex;gap:8px;align-items:baseline;width:100%;text-align:left;background:none;border:0;border-radius:7px;padding:8px 10px;font:inherit;font-size:14px;cursor:pointer;color:#1d2b1f}'
+        + '.ac-list button:hover,.ac-list button.on{background:#e8f1e8}.ac-list button small{color:#6b7b6d;font-size:12px}.ac-list .ac-none{padding:8px 10px;font-size:13px;color:#7a857b}'
+        + '.ac-wrap .ein.ac-ok{border-color:#2f7d4a;background:#f3faf4}.gd-tag{display:inline-block;font-size:11px;font-weight:700;color:#a25a00;background:#fff1dc;border:1px solid #f0c98d;border-radius:6px;padding:1px 6px;vertical-align:1px}'
+        + '.m-tbl.spon td.y-num .sub{display:block;font-size:11.5px;color:#7a857b;font-weight:400}.row-add.spon .gtype{flex:0 0 auto;width:auto}';
+      document.head.appendChild(st); }
+  })();
+  const acMem = () => (D.members || []).concat(D.former || []);
+  const acSel = {};   /* p → 목록에서 고른 회원 row */
+  function acPick(p){
+    const t = qNorm(val(p + '-who')); if (!t) return null;
+    const s = acSel[p] && acMem().find(m => String(m.row) === String(acSel[p]));
+    if (s && (qNorm(s.company + ' · ' + s.name) === t || qNorm(s.company) === t || qNorm(s.name) === t)) return s;
+    const hit = acMem().filter(m => qNorm(m.name) === t || qNorm(m.company) === t);
+    return hit.length === 1 ? hit[0] : null;
+  }
+  function acShow(p){
+    const inp = $('#' + p + '-who'), box = $('#' + p + '-ac'); if (!inp || !box) return;
+    const t = qNorm(inp.value); if (!t) { box.hidden = true; box.innerHTML = ''; return; }
+    const L = acMem().filter(m => qNorm(m.name).indexOf(t) >= 0 || qNorm(m.company).indexOf(t) >= 0)
+      .sort((a,b) => (a.former ? 1 : 0) - (b.former ? 1 : 0) || String(a.company).localeCompare(String(b.company), 'ko')).slice(0, 10);
+    box.innerHTML = L.length ? L.map((m,i) => '<button type="button" data-acp="' + p + '" data-acr="' + m.row + '"' + (i ? '' : ' class="on"') + '><b>' + esc(m.company) + '</b><small>' + esc(m.name) + (m.former ? ' · 이전회원' : '') + '</small></button>').join('')
+      : '<div class="ac-none">등록 회원이 아닙니다 → 외부로 저장됩니다</div>';
+    box.hidden = false;
+  }
+  function acSet(p, row){
+    const m = acMem().find(x => String(x.row) === String(row)), inp = $('#' + p + '-who'), box = $('#' + p + '-ac'); if (!m || !inp) return;
+    acSel[p] = m.row; inp.value = m.company + ' · ' + m.name; inp.classList.add('ac-ok'); if (box) { box.hidden = true; box.innerHTML = ''; }
+    const nx = $('#' + p + '-type'); if (nx) nx.focus();
+  }
+  root.addEventListener('input', e => { const i = e.target; if (!i || !i.dataset || !i.dataset.ac) return; acSel[i.dataset.ac] = ''; i.classList.remove('ac-ok'); acShow(i.dataset.ac); });
+  root.addEventListener('focusin', e => { const i = e.target; if (i && i.dataset && i.dataset.ac && i.value && !i.classList.contains('ac-ok')) acShow(i.dataset.ac); });
+  root.addEventListener('focusout', e => { const i = e.target; if (!i || !i.dataset || !i.dataset.ac) return; const p = i.dataset.ac; setTimeout(() => { const box = $('#' + p + '-ac'); if (box && !box.contains(document.activeElement)) box.hidden = true; }, 180); });
+  root.addEventListener('mousedown', e => { const bt = e.target.closest && e.target.closest('[data-acr]'); if (!bt) return; e.preventDefault(); acSet(bt.dataset.acp, bt.dataset.acr); });
+  root.addEventListener('click', e => { const bt = e.target.closest && e.target.closest('[data-acr]'); if (bt) { e.stopPropagation(); acSet(bt.dataset.acp, bt.dataset.acr); } }, true);
+  root.addEventListener('keydown', e => {
+    const i = e.target; if (!i || !i.dataset || !i.dataset.ac) return; const p = i.dataset.ac, box = $('#' + p + '-ac'); if (!box || box.hidden) return;
+    const bs = $$('[data-acr]', box), k = bs.findIndex(x => x.classList.contains('on'));
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!bs.length) return; const n = (k + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length; bs.forEach((x,j) => x.classList.toggle('on', j === n)); bs[n].scrollIntoView({ block:'nearest' }); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (k >= 0) acSet(p, bs[k].dataset.acr); else box.hidden = true; }
+    else if (e.key === 'Escape') box.hidden = true;
+  });
+  root.addEventListener('change', e => { const s = e.target; if (!s || !s.dataset || !s.dataset.gtype) return; const p = s.dataset.gtype, g = s.value === 'goods';
+    const gi = $('#' + p + '-goods'), ai = $('#' + p + '-amt'); if (gi) { gi.style.display = g ? '' : 'none'; if (g) gi.focus(); } if (ai) ai.placeholder = g ? '환산 금액 (선택)' : '금액'; });
   function loadFile(q, target){
     target.innerHTML = '<div class="loading">불러오는 중…</div>';
     fileGet(q).then(res => {
@@ -3290,8 +3338,8 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   const pwBtn = () => D && D.me ? ' <button type="button" class="btn ghost" id="m-pw">' + (D.me.row ? '' : '관리자 ') + '비밀번호 변경</button>' : '';
   const pwNudge = () => D && D.me && D.me.row && D.me.mustChange ? '<div class="pw-nudge"><span>🔒 지금 <b>처음 비밀번호</b>를 쓰고 계십니다. 본인만 아는 비밀번호로 바꿔 주세요.</span><button type="button" class="btn sm" id="m-pw2">비밀번호 변경</button></div>' : '';
   const bindPwBtn = () => ['#m-pw'].forEach(x => { const b = $(x); if (b) b.addEventListener('click', () => { pwMode = true; render(); }); });
-  /* 회비내역 하위 메뉴: 회비 납부내역 / 찬조금 / 성금기탁 / 입출금내역 */
-  const DSEC = [['dues','회비 납부내역'],['spon','찬조금'],['dona','성금기탁'],['bank','입출금내역']];
+  /* 회비내역 하위 메뉴: 회비 납부내역 / 찬조(현금·물품) / 성금기탁(불우이웃돕기 후원) / 입출금내역 */
+  const DSEC = [['dues','회비 납부내역'],['spon','찬조'],['dona','성금기탁'],['bank','입출금내역']];
   function goDsec(k){ if (tab !== 'dues') { seen[tab] = Date.now(); ls.set('yceo_seen', seen); tab = 'dues'; ls.set('yceo_mtab', tab); } duesSec = k; duesView = 'year'; render(); }
   function tabsDef(){
     if (area === 'golf') return [['golf','골프 일정'],['golfdues','골프 회비'],['golfmem','골프 회원']];
@@ -3354,7 +3402,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     $('#m-tabs').innerHTML = '';
     $('#m-main').innerHTML = (DEMO ? '<div class="demo">예시 화면입니다. 구글 시트(ENDPOINT)를 연결하면 실제 데이터가 보입니다.</div>' : '') + pwNudge()
       + '<div class="hub">'
-      + '<button type="button" class="hub-c club" data-go-area="club"><span class="hub-k">YJCEO</span><b>정기모임</b><em>' + md(nm) + '</em>' + (pend ? '<i class="hub-n" title="처리할 신청·문의">' + pend + '</i>' : '') + '</button>'
+      + '<button type="button" class="hub-c club" data-go-area="club"><span class="hub-k">YCEO</span><b>정기모임</b><em>' + md(nm) + '</em>' + (pend ? '<i class="hub-n" title="처리할 신청·문의">' + pend + '</i>' : '') + '</button>'
       + '<div class="hub-slot"><span class="hub-hole" aria-hidden="true"><i class="pin"></i></span>'
       + '<button type="button" class="hub-c golf' + (canGolf() ? '' : ' locked') + '" data-go-area="golf"' + (canGolf() ? '' : ' aria-disabled="true" title="골프회원 전용"') + '><span class="hub-k">GOLF</span><b>골프모임</b><em>' + (canGolf() ? md(ng) : '🔒 골프회원 전용') + '</em></button>'
       + '<span class="hub-lip" aria-hidden="true"></span></div>'
@@ -3439,8 +3487,9 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   const sponY = y => (D.sponsors || []).filter(x => +x.year === +y && x.kind !== 'dona');
   /* 성금기탁: 찬조금과 같은 장부(찬조금 탭)에 kind:'dona' 로 저장 — 찬조금 합계에는 들어가지 않음 */
   const donaY = y => (D.sponsors || []).filter(x => +x.year === +y && x.kind === 'dona');
-  const donaSum = y => donaY(y).reduce((s,x) => s + (+x.amount || 0), 0);
-  const sponSum = y => sponY(y).reduce((s,x) => s + (+x.amount || 0), 0);
+  const isGoods = x => x.type === 'goods';   /* 물품 찬조·후원: 합계(현금)에 넣지 않고 건수만 셈 */
+  const donaSum = y => donaY(y).reduce((s,x) => s + (isGoods(x) ? 0 : (+x.amount || 0)), 0);
+  const sponSum = y => sponY(y).reduce((s,x) => s + (isGoods(x) ? 0 : (+x.amount || 0)), 0);
   const FMR = '<span class="chip former">이전 회원</span>';
   /* ===== 통장 입출금 (정기모임 club / 골프 golf) — 0원에서 시작해 누적 잔액 계산 ===== */
   const BANK_CAT = { club:{ 입금:['회비','찬조금','성금기탁','기존 통장 이관','이자','골프 대납 정산','기타 입금'], 출금:['정기모임','경조사','임원진 모임','선물·행사품','불우이웃돕기','대외활동','골프 대납','수수료','기타 지출'] },
@@ -3477,18 +3526,19 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   /* 찬조금 · 성금기탁 표 (같은 모양, k = 'spon' | 'dona') */
   function giftSec(k, A){
     const dn = k === 'dona', p = dn ? 'dn' : 'sn', L = dn ? donaY(duesYear) : sponY(duesYear), tot = dn ? donaSum(duesYear) : sponSum(duesYear), nm = dn ? '성금기탁' : '찬조금';
-    const opts = (D.members || []).concat(D.former || []).slice().sort((a,b) => String(a.company).localeCompare(String(b.company), 'ko')).map(m => '<option value="' + m.row + '">' + esc(m.company) + ' · ' + esc(m.name) + '</option>').join('');
+    const gn = L.filter(isGoods).length, typeSel = (id, v) => '<select class="ein gtype" id="' + id + '" data-gtype="' + id.replace(/-type$/, '') + '"><option value="cash"' + (v !== 'goods' ? ' selected' : '') + '>💰 금액</option><option value="goods"' + (v === 'goods' ? ' selected' : '') + '>🎁 물품</option></select>';
+    const amtCell = x => isGoods(x) ? '<span class="gd-tag">물품</span> <b>' + esc(x.goods || '') + '</b>' + (+x.amount ? '<span class="sub">환산 ' + won(x.amount) + '원</span>' : '') : won(x.amount) + '원';
     return ''
-      + (A ? '<div class="admin-box row-add spon"><input class="ein" type="date" id="' + p + '-date"><select class="ein" id="' + p + '-who"><option value="">' + (dn ? '기탁 업체 선택' : '회사명 선택') + '</option>'
-        + (dn ? '<option value="0">직접 입력 (외부 업체)</option>' + opts : opts + '<option value="0">직접 입력 (외부)</option>')
-        + '</select><input class="ein" id="' + p + '-co" placeholder="' + (dn ? '외부 업체명·기탁자 (직접 입력 시)' : '외부 회사명·회원명 (직접 입력 시)') + '"><input class="ein" id="' + p + '-amt" inputmode="numeric" placeholder="금액"><input class="ein" id="' + p + '-memo" placeholder="' + (dn ? '메모 (용도 등)' : '메모') + '"><button type="button" class="btn sm" data-a="' + p + 'add">추가</button></div>' : '')
-      + (L.length ? '<div class="m-tbl tight spon cmp"><table><thead><tr><th>일자</th><th>' + (dn ? '기탁자' : '회원명') + '</th><th>' + (dn ? '업체명' : '회사명') + '</th><th class="y-num">금액</th><th>메모</th>' + (A ? '<th></th>' : '') + '</tr></thead><tbody>'
+      + (A ? '<div class="admin-box row-add spon"><input class="ein" type="date" id="' + p + '-date">'
+        + '<div class="ac-wrap"><input class="ein" id="' + p + '-who" data-ac="' + p + '" autocomplete="off" placeholder="🔍 회원명·회사명 입력 (외부는 그대로 입력)"><div class="ac-list" id="' + p + '-ac" hidden></div></div>'
+        + typeSel(p + '-type', 'cash') + '<input class="ein" id="' + p + '-goods" placeholder="물품 (예: 잔기지떡 40Box)" style="display:none"><input class="ein" id="' + p + '-amt" inputmode="numeric" placeholder="금액"><input class="ein" id="' + p + '-memo" placeholder="' + (dn ? '메모 (전달처·용도 등)' : '메모') + '"><button type="button" class="btn sm" data-a="' + p + 'add">추가</button></div>' : '')
+      + (L.length ? '<div class="m-tbl tight spon cmp"><table><thead><tr><th>일자</th><th>' + (dn ? '기탁자' : '회원명') + '</th><th>' + (dn ? '업체명' : '회사명') + '</th><th class="y-num">금액·물품</th><th>메모</th>' + (A ? '<th></th>' : '') + '</tr></thead><tbody>'
         + L.slice().sort((a,b) => String(b.date).localeCompare(String(a.date))).map(x => A && gfEdit === x.id ? '<tr class="edit-row"><td><input class="ein" type="date" id="ge-date" value="' + esc(x.date || '') + '" style="width:140px"></td>'
           + '<td><input class="ein" id="ge-name" value="' + esc(x.name || '') + '" style="width:100%;min-width:80px"></td><td><input class="ein" id="ge-co" value="' + esc(x.company || '') + '" style="width:100%;min-width:120px"></td>'
-          + '<td><input class="ein" id="ge-amt" inputmode="numeric" value="' + won(x.amount) + '" style="width:120px;text-align:right"></td><td><input class="ein" id="ge-memo" value="' + esc(x.memo || '') + '" style="width:100%;min-width:120px"></td>'
+          + '<td>' + typeSel('ge-type', x.type) + '<input class="ein" id="ge-goods" value="' + esc(x.goods || '') + '" placeholder="물품" style="width:100%;min-width:120px;margin-top:4px' + (isGoods(x) ? '' : ';display:none') + '"><input class="ein" id="ge-amt" inputmode="numeric" value="' + (+x.amount ? won(x.amount) : '') + '" placeholder="' + (isGoods(x) ? '환산 금액 (선택)' : '금액') + '" style="width:120px;text-align:right;margin-top:4px"></td><td><input class="ein" id="ge-memo" value="' + esc(x.memo || '') + '" style="width:100%;min-width:120px"></td>'
           + '<td class="nowrap"><button type="button" class="btn sm" data-gfsave="' + esc(x.id) + '">저장</button> <button type="button" class="btn line sm" data-gfcancel="1">취소</button></td></tr>'
-          : '<tr><td>' + esc(x.date || '-') + '</td><td>' + esc(x.name) + (isNew('dues', x.createdAt) ? NEW : '') + '</td><td class="co"><span class="cn">' + esc(x.company) + '</span>' + (x.memo ? '<span class="sub mob-memo">' + esc(x.memo) + '</span>' : '') + '</td><td class="y-num">' + won(x.amount) + '원</td><td>' + esc(x.memo || '') + '</td>' + (A ? '<td class="nowrap"><button type="button" class="btn line sm" data-gfedit="' + esc(x.id) + '">수정</button> <button type="button" class="btn line sm" data-del="sponDel" data-id="' + esc(x.id) + '">삭제</button></td>' : '') + '</tr>').join('')
-        + '<tr class="tot"><td colspan="3"><b>합계</b></td><td class="y-num"><b>' + won(tot) + '원</b></td><td colspan="' + (A ? 2 : 1) + '"></td></tr></tbody></table></div>' : empty(duesYear + '년 ' + nm + ' 내역이 없습니다'));
+          : '<tr><td>' + esc(x.date || '-') + '</td><td>' + esc(x.name) + (isNew('dues', x.createdAt) ? NEW : '') + '</td><td class="co"><span class="cn">' + esc(x.company) + '</span>' + (x.memo ? '<span class="sub mob-memo">' + esc(x.memo) + '</span>' : '') + '</td><td class="y-num">' + amtCell(x) + '</td><td>' + esc(x.memo || '') + '</td>' + (A ? '<td class="nowrap"><button type="button" class="btn line sm" data-gfedit="' + esc(x.id) + '">수정</button> <button type="button" class="btn line sm" data-del="sponDel" data-id="' + esc(x.id) + '">삭제</button></td>' : '') + '</tr>').join('')
+        + '<tr class="tot"><td colspan="3"><b>합계</b>' + (gn ? ' <span class="sub">(현금 ' + (L.length - gn) + '건 · 물품 ' + gn + '건)</span>' : '') + '</td><td class="y-num"><b>' + won(tot) + '원</b>' + (gn ? '<span class="sub">+ 물품 ' + gn + '건</span>' : '') + '</td><td colspan="' + (A ? 2 : 1) + '"></td></tr></tbody></table></div>' : empty(duesYear + '년 ' + nm + ' 내역이 없습니다'));
   }
   function vDues(){
     const byName = (a,b) => (a.former ? 1 : 0) - (b.former ? 1 : 0) || String(a.name).localeCompare(String(b.name), 'ko', { numeric:true });
@@ -3499,14 +3549,14 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     const list = all.filter(m => !duesF || (duesF === 'inv' ? !!invOf(m.row).req : null) || dst(+duesOf(m.row).paid || 0, duesOf(m.row))[0] === duesF);
     if (duesView === 'hist') return vDuesHist();
     const cy = new Date().getFullYear();
-    return bar(DSEC.find(d => d[0] === duesSec)[1], duesSec === 'spon' ? duesYear + '년 찬조금 내역입니다. ' + (A ? '아래에서 추가·삭제합니다.' : '') : duesSec === 'dona' ? duesYear + '년 성금기탁 내역입니다. 협의회와 뜻을 함께하는 업체의 기탁금입니다. ' + (A ? '아래에서 추가·삭제합니다.' : '') : duesSec === 'bank' ? duesYear + '년 통장 입출금 내역입니다. ' + (A ? '새 거래는 아래 입력줄로 추가합니다.' : '') : (duesYear === cy ? '올해(' + cy + '년) 납부 현황입니다. ' : duesYear + '년 납부 현황입니다. ') + (A ? '납부액과 날짜를 고친 뒤 저장하세요.' : ''),
+    return bar(DSEC.find(d => d[0] === duesSec)[1], duesSec === 'spon' ? duesYear + '년 찬조 내역입니다. 현금과 물품 찬조를 함께 기록합니다. ' + (A ? '아래에서 추가·삭제합니다.' : '') : duesSec === 'dona' ? duesYear + '년 성금기탁(불우이웃돕기 후원) 내역입니다. ' + (A ? '아래에서 추가·삭제합니다.' : '') : duesSec === 'bank' ? duesYear + '년 통장 입출금 내역입니다. ' + (A ? '새 거래는 아래 입력줄로 추가합니다.' : '') : (duesYear === cy ? '올해(' + cy + '년) 납부 현황입니다. ' : duesYear + '년 납부 현황입니다. ') + (A ? '납부액과 날짜를 고친 뒤 저장하세요.' : ''),
         '<div class="m-right"><div class="seg"><button type="button" data-dv="year" aria-pressed="true">' + duesYear + '년</button><button type="button" data-dv="hist" aria-pressed="false">연도별 내역</button></div>'
         + '<select class="m-inp" id="dues-year" style="flex:0 1 110px" aria-label="연도 선택">' + yrs.map(y => '<option value="' + y + '"' + (y === duesYear ? ' selected' : '') + '>' + y + '년</option>').join('') + '</select></div>')
       + '<div class="dsec-nav" role="tablist">' + DSEC.map(d => '<button type="button" data-dsec="' + d[0] + '" aria-pressed="' + (duesSec === d[0]) + '">' + d[1] + '</button>').join('') + '</div>'
       + (!A && duesSec === 'dues' && duesView !== 'hist' ? invCard() : '')
       + '<div class="summary sec-' + (duesSec === 'dona' ? 'spon' : duesSec) + '"><div class="sum"><span>' + duesYear + '년 걷힌 회비</span><b>' + won(got) + '원</b><div class="meter"><i style="width:' + (total ? got/total*100 : 0) + '%"></i></div></div>'
       + '<div class="sum"><span>납부율</span><b>' + (total ? Math.round(got/total*100) : 0) + '%</b><span>연회비 ' + won(fee) + '원</span></div>'
-      + '<div class="sum"><span>찬조금</span><b>' + won(spon) + '원</b><span>' + spl.length + '건</span></div>'
+      + '<div class="sum"><span>찬조 (현금)</span><b>' + won(spon) + '원</b><span>' + spl.length + '건' + (spl.filter(isGoods).length ? ' · 물품 ' + spl.filter(isGoods).length + '건' : '') + '</span></div>'
       + '<div class="sum"><span>잔액 (' + (duesYear === cy ? (bk.last ? bk.last + ' 기준' : '현재') : duesYear + '년 말 기준') + ')</span><b>' + won(bk.end) + '원</b><span>입금 ' + won(bk.inn) + '<br>출금 ' + won(bk.out) + '</span></div></div>'
       + (duesSec === 'spon' || duesSec === 'dona' ? (giftSec(duesSec, A)
       ) : duesSec === 'bank' ? (''
@@ -3553,7 +3603,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     const cell = (y, m) => { if (!inYa(m, y)) return '<td class="c">·</td>'; const p = paidOf(y, m.row), s = dst(p, recOf(y, m.row)); return '<td class="c"><span class="chip ' + s[1] + '" title="' + won(p) + '원">' + (s[0] === 'part' ? won(p) : s[2]) + '</span></td>'; };
     return bar('회비 납부내역', '2023년부터의 연도별 회비 현황입니다. 연도를 누르면 그해 회원별 납부내역으로 이동해 입력·수정할 수 있습니다.',
         '<div class="m-right"><div class="seg"><button type="button" data-dv="year" data-y="' + cy + '" aria-pressed="false">' + cy + '년</button><button type="button" data-dv="hist" aria-pressed="true">연도별 내역</button></div></div>')
-      + '<div class="m-tbl tight"><table><thead><tr><th>연도</th><th class="y-num">대상 회원</th><th class="y-num">걷힌 회비</th><th class="y-num">납부율</th><th class="y-num">완납</th><th class="y-num">미납</th><th class="y-num">찬조금</th><th class="y-num">통장 입금</th><th class="y-num">통장 출금</th><th class="y-num">통장 잔액</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+      + '<div class="m-tbl tight"><table><thead><tr><th>연도</th><th class="y-num">대상 회원</th><th class="y-num">걷힌 회비</th><th class="y-num">납부율</th><th class="y-num">완납</th><th class="y-num">미납</th><th class="y-num">찬조(현금)</th><th class="y-num">통장 입금</th><th class="y-num">통장 출금</th><th class="y-num">통장 잔액</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
       + '<h3 class="h-sub">회원별 연도 납부 현황</h3>'
       + (all.length ? '<div class="m-tbl tight hist cmp"><table><thead><tr><th>회원명</th><th>회사명</th>' + years.map(y => '<th class="c">' + y + '</th>').join('') + '</tr></thead><tbody>'
         + all.map(m => '<tr' + (m.former ? ' class="fmr"' : '') + '><td><b>' + esc(m.name) + '</b>' + (m.former ? ' ' + FMR : '') + '</td><td class="co">' + esc(m.company) + '</td>' + years.map(y => cell(y, m)).join('') + '</tr>').join('')
@@ -3866,26 +3916,28 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     if (d.gfedit || d.gfcancel) { if (!can('dues')) return flash('수정 권한이 없습니다.'); gfEdit = d.gfedit || ''; return render(); }
     if (d.gfsave) {
       if (!can('dues')) return flash('수정 권한이 없습니다.');
-      const amt = num(val('ge-amt')), dt = val('ge-date'); if (!amt || (!val('ge-co') && !val('ge-name'))) return flash('업체명(또는 이름)과 금액을 입력하세요.');
+      const amt = num(val('ge-amt')), dt = val('ge-date'), gt = val('ge-type') === 'goods' ? 'goods' : 'cash', gd = gt === 'goods' ? val('ge-goods') : '';
+      if (!val('ge-co') && !val('ge-name')) return flash('업체명(또는 이름)을 입력하세요.');
+      if (gt === 'goods' ? !gd : !amt) return flash(gt === 'goods' ? '물품 내용을 입력하세요.' : '금액을 입력하세요.');
       const gx = (D.sponsors || []).find(x => x.id === d.gfsave) || {};
-      gfEdit = ''; return run(b, { action:'sponEdit', id:d.gfsave, item:{ date:dt, year: /^\d{4}/.test(dt) ? +dt.slice(0,4) : gx.year, name:val('ge-name'), company:val('ge-co'), amount:amt, memo:val('ge-memo') } }, (gx.kind === 'dona' ? '성금기탁' : '찬조금') + ' 내역을 고쳤습니다.');
+      const ni = { date:dt, year: /^\d{4}/.test(dt) ? +dt.slice(0,4) : gx.year, name:val('ge-name'), company:val('ge-co'), type:gt, goods:gd, amount:amt, memo:val('ge-memo') }, okm = (gx.kind === 'dona' ? '성금기탁' : '찬조') + ' 내역을 고쳤습니다.';
+      gfEdit = '';
+      /* 물품 정보(type·goods)는 서버 sponEdit 가 저장하지 않으므로, 물품 줄은 같은 내용으로 지우고 다시 넣음 (createdAt·kind 유지) */
+      if (gt === 'goods' || gx.type === 'goods') { b.disabled = true; const keep = {}; ['kind','row','createdAt'].forEach(k => { if (gx[k] !== undefined) keep[k] = gx[k]; });
+        return call({ action:'sponDel', id:d.gfsave }).then(r => { if (!r.ok) { b.disabled = false; flash(r.error); return; } return run(b, { action:'sponAdd', item:Object.assign(keep, ni) }, okm); }); }
+      return run(b, { action:'sponEdit', id:d.gfsave, item:ni }, okm);
     }
     if (d.bkadd) {
       const a = d.bkadd, amt = num(val('bk-amt-' + a)), k = val('bk-kind-' + a);
       if (!val('bk-date-' + a) || !val('bk-desc-' + a) || !amt) return flash('일자, 내용, 금액을 입력하세요.');
       return run(b, { action:'bankAdd', item:{ acct:a, date:val('bk-date-' + a), desc:val('bk-desc-' + a), cat:val('bk-cat-' + a), inn: k === '입금' ? amt : 0, out: k === '출금' ? amt : 0 } }, '입출금 내역을 추가했습니다.');
     }
-    if (d.a === 'dnadd') {
-      const w = val('dn-who'), amt = num(val('dn-amt')); if (w === '' || !amt) return flash('기탁 업체와 금액을 입력하세요.');
-      const m = (D.members || []).concat(D.former || []).find(x => String(x.row) === w);
-      if (!m && !val('dn-co')) return flash('외부 업체명을 입력하세요.');
-      return run(b, { action:'sponAdd', item:{ kind:'dona', year:duesYear, date:val('dn-date'), row: m ? m.row : 0, company: m ? m.company : val('dn-co'), name: m ? m.name : '', amount:amt, memo:val('dn-memo') } }, '성금기탁을 추가했습니다.');
-    }
-    if (d.a === 'snadd') {
-      const w = val('sn-who'), amt = num(val('sn-amt')); if (w === '' || !amt) return flash('회사명과 금액을 입력하세요.');
-      const m = (D.members || []).concat(D.former || []).find(x => String(x.row) === w);
-      if (!m && !val('sn-co')) return flash('외부 회사명·회원명을 입력하세요.');
-      return run(b, { action:'sponAdd', item:{ year:duesYear, date:val('sn-date'), row: m ? m.row : 0, company: m ? m.company : val('sn-co'), name: m ? m.name : '', amount:amt, memo:val('sn-memo') } }, '찬조금을 추가했습니다.');
+    if (d.a === 'dnadd' || d.a === 'snadd') {
+      const p = d.a.slice(0, 2), dn = p === 'dn', who = val(p + '-who'), amt = num(val(p + '-amt')), gt = val(p + '-type') === 'goods' ? 'goods' : 'cash', gd = gt === 'goods' ? val(p + '-goods') : '';
+      if (!who) return flash(dn ? '기탁자(회원명·회사명)를 입력하세요.' : '회원명·회사명을 입력하세요.');
+      if (gt === 'goods' ? !gd : !amt) return flash(gt === 'goods' ? '물품 내용을 입력하세요. (예: 잔기지떡 40Box)' : '금액을 입력하세요.');
+      const m = acPick(p);   /* 목록에서 고른 회원 (또는 이름·회사명이 정확히 같은 회원 1명), 없으면 외부 */
+      return run(b, { action:'sponAdd', item:Object.assign(dn ? { kind:'dona' } : {}, { year:duesYear, date:val(p + '-date'), row: m ? m.row : 0, company: m ? m.company : who, name: m ? m.name : '', type:gt, goods:gd, amount:amt, memo:val(p + '-memo') }) }, (dn ? '성금기탁' : '찬조') + '을 추가했습니다.');
     }
     if (d.a === 'spadd') { if (!val('sp-date') || !val('sp-desc')) return flash('일자와 내용을 입력하세요.'); return run(b, { action:'spendAdd', item:{ date:val('sp-date'), cat:val('sp-cat'), desc:val('sp-desc'), amount:num(val('sp-amt')) } }, '사용 내역을 추가했습니다.'); }
     if (d.a === 'cadd') { if (!val('c-title') || !val('c-date')) return flash('행사명과 날짜를 입력하세요.'); return run(b, { action:'eventAdd', kind:'civic', item:{ title:val('c-title'), date:val('c-date'), time:val('c-time'), place:val('c-place'), memo:val('c-memo') } }, '행사를 추가했습니다.'); }
