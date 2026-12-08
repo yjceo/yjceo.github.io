@@ -3588,7 +3588,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     const list = all.filter(m => !duesF || (duesF === 'inv' ? !!invOf(m.row).req : null) || dst(+duesOf(m.row).paid || 0, duesOf(m.row))[0] === duesF);
     if (duesView === 'hist') return vDuesHist();
     const cy = new Date().getFullYear();
-    return bar(DSEC.find(d => d[0] === duesSec)[1], duesSec === 'spon' ? duesYear + '년 찬조 내역입니다. 현금과 물품 찬조를 함께 기록합니다. ' + (A ? '아래에서 추가·삭제합니다.' : '') : duesSec === 'dona' ? duesYear + '년 성금기탁(불우이웃돕기 후원) 내역입니다. ' + (A ? '아래에서 추가·삭제합니다.' : '') : duesSec === 'bank' ? duesYear + '년 통장 입출금 내역입니다. ' + (A ? '새 거래는 아래 입력줄로 추가합니다.' : '') : (duesYear === cy ? '올해(' + cy + '년) 납부 현황입니다. ' : duesYear + '년 납부 현황입니다. ') + (A ? '납부액과 날짜를 고친 뒤 저장하세요.' : ''),
+    return bar(DSEC.find(d => d[0] === duesSec)[1], duesSec === 'spon' ? duesYear + '년 찬조 내역입니다. 현금과 물품 찬조를 함께 기록합니다. ' + (A ? '아래에서 추가·삭제합니다.' : '') : duesSec === 'dona' ? duesYear + '년 성금기탁(불우이웃돕기 후원) 내역입니다. ' + (A ? '아래에서 추가·삭제합니다.' : '') : duesSec === 'bank' ? duesYear + '년 통장 입출금 내역입니다. ' + (A ? '새 거래는 아래 입력줄로 추가합니다.' : '') : (duesYear === cy ? '올해(' + cy + '년) 납부 현황입니다. ' : duesYear + '년 납부 현황입니다. ') + (A ? '전액 냈으면 [완납]만 누르면 바로 저장됩니다. 나눠 내면 납부액에 지금까지 낸 총액(또는 +이번 금액, 예: +200000)을 넣고 [저장] — 낸 날짜·금액이 ※로 쌓입니다.' : ''),
         '<div class="m-right"><div class="seg"><button type="button" data-dv="year" aria-pressed="true">' + duesYear + '년</button><button type="button" data-dv="hist" aria-pressed="false">연도별 내역</button></div>'
         + '<select class="m-inp" id="dues-year" style="flex:0 1 110px" aria-label="연도 선택">' + yrs.map(y => '<option value="' + y + '"' + (y === duesYear ? ' selected' : '') + '>' + y + '년</option>').join('') + '</select></div>')
       + '<div class="dsec-nav" role="tablist">' + DSEC.map(d => '<button type="button" data-dsec="' + d[0] + '" aria-pressed="' + (duesSec === d[0]) + '">' + d[1] + '</button>').join('') + '</div>'
@@ -3610,7 +3610,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
           return '<tr data-q="' + esc(dq) + '"' + (duesQ && dq.indexOf(qNorm(duesQ)) < 0 ? ' style="display:none"' : '') + (m.former ? ' class="fmr"' : '') + '><td><b>' + esc(m.name) + '</b>' + (m.former ? ' ' + FMR : '') + '</td><td class="co">' + esc(m.company) + '</td><td class="c">' + won(fee) + '</td>'
           + (A ? '<td class="c pd"><input class="ein y-num" id="dp' + m.row + '" inputmode="numeric" data-comma="1" value="' + won(+d.paid || 0) + '">' + nt + '</td><td class="c"><input class="ein" type="date" id="dd' + m.row + '" value="' + esc(d.date) + '"></td>'
                : '<td class="c pd">' + won(d.paid) + nt + '</td><td class="c">' + esc(d.date || '-') + '</td>')
-          + '<td class="c"><span class="chip ' + s[1] + '">' + s[2] + '</span>' + (!A && d.full ? '<span class="sub mid-s">중간 입회</span>' : '') + '</td>' + (A ? invCell(m) + '<td class="c nowrap act"><label class="mid" title="연회비보다 적게 내도 납부 완료로 봅니다"><input type="checkbox" id="df' + m.row + '"' + (d.full ? ' checked' : '') + '> 중간 입회</label><button type="button" class="btn line xs" data-full="' + m.row + '">완납</button><button type="button" class="btn xs" data-dsave="' + m.row + '">저장</button></td>' : '') + '</tr>'; }).join('')
+          + '<td class="c"><span class="chip ' + s[1] + '">' + s[2] + '</span>' + (!A && d.full ? '<span class="sub mid-s">중간 입회</span>' : '') + '</td>' + (A ? invCell(m) + '<td class="c nowrap act"><label class="mid" title="연회비보다 적게 내도 납부 완료로 봅니다"><input type="checkbox" id="df' + m.row + '"' + (d.full ? ' checked' : '') + '> 중간 입회</label><button type="button" class="btn line xs" data-full="' + m.row + '" title="연회비 ' + won(D.fee) + '원 전액 납부로 바로 저장합니다">완납</button><button type="button" class="btn xs" data-dsave="' + m.row + '" title="입력한 납부액·날짜로 저장 (분납: 지금까지 낸 총액 또는 +이번 금액)">저장</button></td>' : '') + '</tr>'; }).join('')
         + '</tbody></table></div>' : empty('정회원이 없습니다', '회원이 승인되면 납부 현황이 나타납니다.'))
       ));
   }
@@ -3869,7 +3869,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   /* 금액 칸: 입력하면 1,000 단위 쉼표 자동 */
   root.addEventListener('input', e => {
     const t = e.target; if (!t || !t.dataset || !t.dataset.comma) return;
-    const n = String(t.value).replace(/[^\d]/g, ''); const f = n ? (+n).toLocaleString('ko-KR') : '';
+    const pl = /^\s*\+/.test(t.value) ? '+' : '', n = String(t.value).replace(/[^\d]/g, ''); const f = n ? pl + (+n).toLocaleString('ko-KR') : pl;
     if (t.value !== f) { const fromEnd = t.value.length - (t.selectionEnd || 0); t.value = f; const p = Math.max(0, f.length - fromEnd); try { t.setSelectionRange(p, p); } catch (x) {} }
   });
   root.addEventListener('input', e => {
@@ -3942,9 +3942,19 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       const o = { action:'invSet', year:duesYear, row:+d.invset }; o[d.k] = d.v === '1';
       return run(b, o, d.k === 'req' ? (o.req ? '계산서 신청으로 표시했습니다.' : '계산서 신청을 취소했습니다.') : (o[d.k] ? '발행 완료로 표시했습니다.' : '발행 표시를 지웠습니다.'));
     }
-    if (d.full) { $('#dp' + d.full).value = won(D.fee); if (!$('#dd' + d.full).value) $('#dd' + d.full).value = today(); return; }
+    /* 회비 저장: [완납] = 연회비로 채우고 바로 저장 / [저장] = 입력한 납부액 그대로 저장
+       분납: 납부액 칸에 지금까지 낸 총액(또는 '+이번 금액')을 넣고 저장 → 늘어난 금액이 '※ 날짜 금액'으로 자동 기록 */
+    if (d.full || d.dsave) {
+      const r = d.full || d.dsave, old = duesOf(r), op = +old.paid || 0, raw = String($('#dp' + r).value || '').trim();
+      let np = d.full ? Math.max(op, D.fee) : /^\+/.test(raw) ? op + num(raw) : num(raw);
+      let dt = $('#dd' + r).value; if (np > op && (!dt || ((d.full || /^\+/.test(raw)) && dt === (old.date || '')))) dt = today();
+      let note = String(old.note || '');
+      if (np > op && (op > 0 || np < D.fee)) note = ((note ? note + ' / ' : '') + (dt ? dt.slice(5).replace('-', '/') + ' ' : '') + won(np - op) + '원').slice(-100);
+      if (np < op) note = note.replace(/(\s*\/\s*)?\d{2}\/\d{2} [\d,]+원$/, '');
+      $('#dp' + r).value = won(np); $('#dd' + r).value = dt;
+      return run(b, { action:'dues', year:duesYear, row:+r, paid:np, date:dt, note:note, full: !!($('#df' + r) || {}).checked }, d.full ? '완납으로 저장했습니다.' : np >= D.fee ? '회비를 저장했습니다 (납부 완료).' : np > 0 ? '분납으로 저장했습니다. 남은 금액 ' + won(Math.max(0, D.fee - np)) + '원' : '회비를 저장했습니다.');
+    }
     if (d.pw) return can('roster') ? showPw(findMem(d.pw)) : null;
-    if (d.dsave) return run(b, { action:'dues', year:duesYear, row:+d.dsave, paid:num($('#dp' + d.dsave).value), date:$('#dd' + d.dsave).value, full: !!($('#df' + d.dsave) || {}).checked }, '회비를 저장했습니다.');
     /* 통장·찬조금·성금기탁 줄 바로 수정 */
     if (d.bkedit || d.bkcancel) { const bx = (D.bank || []).find(x => x.id === d.bkedit) || {}; if (d.bkedit && !can(bx.acct === 'golf' ? 'golfDues' : 'dues')) return flash('수정 권한이 없습니다.'); bkEdit = d.bkedit || ''; return render(); }
     if (d.bksave) {
