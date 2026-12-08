@@ -2346,7 +2346,7 @@ var DEFAULT_PW = '00000000', PW_RULE = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[~!@*#])[A-Z
   window.__yceoPB = (function(){
     var ntc = root.querySelector('#yceo-ntc'), gal = root.querySelector('#yceo-gal');
     if (!ntc || !gal) return { vis: function(){} };
-    var N = [], G = [], nShow = 6, gShow = 6;
+    var N = [], G = [], nShow = 6, gShow = 3;
     var isAdm = function(){ return root.classList.contains('yceo-admin'); };
     var isPhoto = function(){ return root.classList.contains('yceo-photo'); };
     function esc3(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
@@ -2359,7 +2359,7 @@ var DEFAULT_PW = '00000000', PW_RULE = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[~!@*#])[A-Z
       return String(p || '');
     }
     function isNew(d){ var t = Date.parse(String(d || '').slice(0, 10)); return t && Date.now() - t < 4 * 864e5; }
-    function photoSrc(p, big){ return p.src || ('https://drive.google.com/thumbnail?id=' + encodeURIComponent(p.id) + '&sz=' + (big ? 'w1800' : 'w800')); }
+    function photoSrc(p, big){ return p.src || ('https://drive.google.com/thumbnail?id=' + encodeURIComponent(p.id) + '&sz=' + (big ? 'w1280' : 'w480')); }
     function vis(){
       ntc.hidden = !(N.length || isAdm());
       gal.hidden = !(G.length || isPhoto());
@@ -2405,7 +2405,7 @@ var DEFAULT_PW = '00000000', PW_RULE = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[~!@*#])[A-Z
       }).join('') : '<p class="y-empty">아직 올린 사진이 없습니다.</p>';
       gal.querySelector('[data-more="gal"]').hidden = L.length <= gShow;
     }
-    gal.querySelector('.y-gal-tabs').addEventListener('click', function(e){ var t = e.target.closest('[data-gcat]'); if (!t) return; gCur = t.getAttribute('data-gcat'); drawG(); });
+    gal.querySelector('.y-gal-tabs').addEventListener('click', function(e){ var t = e.target.closest('[data-gcat]'); if (!t) return; gCur = t.getAttribute('data-gcat'); gShow = 3; drawG(); });
     function loadG(){ return siteCall({ action:'gallery' }).then(function(r){ if (r && r.ok) G = r.list || []; drawG(); vis(); workBg(); }); }
     /* '협의회가 하는 일' 카드 뒤 배경: 가장 최근 행사 사진 한 장 (없으면 진한 초록 배경) */
     function workBg(){
@@ -2435,11 +2435,11 @@ var DEFAULT_PW = '00000000', PW_RULE = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[~!@*#])[A-Z
       return new Promise(function(ok){
         var u = URL.createObjectURL(f), im = new Image();
         im.onload = function(){
-          var s = Math.min(1, 1800 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+          var s = Math.min(1, 1280 / Math.max(im.width, im.height)), c = document.createElement('canvas');
           c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
           var x = c.getContext && c.getContext('2d'); if (!x) { URL.revokeObjectURL(u); return ok(null); }
           x.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
-          ok({ name: f.name.replace(/\.[^.]+$/, '') + '.jpg', type:'image/jpeg', data: c.toDataURL('image/jpeg', .86).split(',')[1] });
+          ok({ name: f.name.replace(/\.[^.]+$/, '') + '.jpg', type:'image/jpeg', data: c.toDataURL('image/jpeg', .72).split(',')[1] });
         };
         im.onerror = function(){ URL.revokeObjectURL(u); ok(null); };
         im.src = u;
@@ -2483,13 +2483,26 @@ var DEFAULT_PW = '00000000', PW_RULE = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[~!@*#])[A-Z
       var p = openPop('<button type="button" class="pp-x" data-close aria-label="닫기">×</button><img alt=""><div class="lb-cap"></div>'
         + (ps.length > 1 ? '<button type="button" class="lb-nav prev" aria-label="이전">‹</button><button type="button" class="lb-nav next" aria-label="다음">›</button>' : ''), 'lb');
       var img = p.querySelector('img'), cap = p.querySelector('.lb-cap');
+      img.style.maxWidth = 'min(92vw, 1000px)'; img.style.maxHeight = '78vh';
       function show(k){ i = (k + ps.length) % ps.length; img.src = photoSrc(ps[i], true); cap.textContent = al.title + '  ' + (i + 1) + ' / ' + ps.length; }
       show(i || 0);
       p.addEventListener('click', function(e){ var b = e.target.closest('.lb-nav'); if (b) show(i + (b.classList.contains('next') ? 1 : -1)); });
       var k = function(e){ if (!pop) return window.removeEventListener('keydown', k); if (e.key === 'ArrowRight') show(i + 1); if (e.key === 'ArrowLeft') show(i - 1); };
       window.addEventListener('keydown', k);
-      var sx = null; img.addEventListener('touchstart', function(e){ sx = e.touches[0].clientX; }, { passive:true });
-      img.addEventListener('touchend', function(e){ if (sx == null) return; var dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 40) show(i + (dx < 0 ? 1 : -1)); sx = null; });
+      /* 휴대폰: 화면 어디든 손가락으로 좌우로 밀면 다음·이전 사진 (미는 대로 사진이 따라 움직임) */
+      var sx = null, sy = 0, dx = 0, hz = null;
+      img.style.touchAction = 'pan-y'; img.draggable = false;
+      p.addEventListener('touchstart', function(e){ if (ps.length < 2 || e.touches.length !== 1 || e.target.closest('button')) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; hz = null; img.style.transition = 'none'; }, { passive:true });
+      p.addEventListener('touchmove', function(e){ if (sx == null) return; var mx = e.touches[0].clientX - sx, my = e.touches[0].clientY - sy;
+        if (hz == null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) hz = Math.abs(mx) > Math.abs(my);
+        if (!hz) return; dx = mx; img.style.transform = 'translateX(' + dx + 'px)'; if (e.cancelable) e.preventDefault(); }, { passive:false });
+      var swEnd = function(){ if (sx == null) return; sx = null; if (!hz) return;
+        img.style.transition = 'transform .18s ease-out';
+        if (Math.abs(dx) > 50) { var dir = dx < 0 ? 1 : -1; img.style.transform = 'translateX(' + (dir * -110) + 'vw)';
+          setTimeout(function(){ img.style.transition = 'none'; img.style.transform = 'translateX(' + (dir * 60) + 'vw)'; show(i + dir);
+            requestAnimationFrame(function(){ requestAnimationFrame(function(){ img.style.transition = 'transform .2s ease-out'; img.style.transform = ''; }); }); }, 170);
+        } else img.style.transform = ''; };
+      p.addEventListener('touchend', swEnd); p.addEventListener('touchcancel', swEnd);
     }
     root.addEventListener('click', function(e){
       var t;
@@ -2498,7 +2511,7 @@ var DEFAULT_PW = '00000000', PW_RULE = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[~!@*#])[A-Z
         if (k === 'sync') { t.disabled = true; t.textContent = '가져오는 중…'; siteCall({ action:'noticeSync', token: editKey }).then(function(r){ t.disabled = false; t.textContent = r && r.ok ? '새로 모음 (' + r.count + '건)' : ((r && r.error) || '실패'); loadN(); }); }
         else formPop(k);
       } else if ((t = e.target.closest('[data-more]'))) {
-        if (t.getAttribute('data-more') === 'ntc') { nShow += 10; drawN(); } else { gShow += 6; drawG(); }
+        if (t.getAttribute('data-more') === 'ntc') { nShow += 10; drawN(); } else { gShow = 1e9; drawG(); }
       } else if ((t = e.target.closest('[data-ndel]'))) {
         if (!window.confirm || confirm(t.textContent + '할까요?')) siteCall({ action:'noticeDel', token: editKey, id: t.getAttribute('data-ndel') }).then(function(r){ if (r && r.ok) loadN(); });
       } else if ((t = e.target.closest('[data-gdel]'))) {
@@ -3209,8 +3222,8 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   const pwBtn = () => D && D.me ? ' <button type="button" class="btn ghost" id="m-pw">' + (D.me.row ? '' : '관리자 ') + '비밀번호 변경</button>' : '';
   const pwNudge = () => D && D.me && D.me.row && D.me.mustChange ? '<div class="pw-nudge"><span>🔒 지금 <b>처음 비밀번호</b>를 쓰고 계십니다. 본인만 아는 비밀번호로 바꿔 주세요.</span><button type="button" class="btn sm" id="m-pw2">비밀번호 변경</button></div>' : '';
   const bindPwBtn = () => ['#m-pw'].forEach(x => { const b = $(x); if (b) b.addEventListener('click', () => { pwMode = true; render(); }); });
-  /* 회비내역 하위 메뉴: 회비 납부내역 / 찬조금 / 입출금내역 */
-  const DSEC = [['dues','회비 납부내역'],['spon','찬조금'],['bank','입출금내역']];
+  /* 회비내역 하위 메뉴: 회비 납부내역 / 찬조금 / 성금기탁 / 입출금내역 */
+  const DSEC = [['dues','회비 납부내역'],['spon','찬조금'],['dona','성금기탁'],['bank','입출금내역']];
   function goDsec(k){ if (tab !== 'dues') { seen[tab] = Date.now(); ls.set('yceo_seen', seen); tab = 'dues'; ls.set('yceo_mtab', tab); } duesSec = k; duesView = 'year'; render(); }
   function tabsDef(){
     if (area === 'golf') return [['golf','골프 일정'],['golfdues','골프 회비'],['golfmem','골프 회원']];
@@ -3355,11 +3368,14 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   const hasRec = (y, row) => (D.dues || []).some(d => d.id === y + '_' + row);
   const inY = (m, y) => { const a = yOf(m.approvedAt); return !a || a <= y || hasRec(y, m.row); };
   const yMem = y => (D.members || []).filter(m => inY(m, y)).concat((D.former || []).filter(m => hasRec(y, m.row)));
-  const sponY = y => (D.sponsors || []).filter(x => +x.year === +y);
+  const sponY = y => (D.sponsors || []).filter(x => +x.year === +y && x.kind !== 'dona');
+  /* 성금기탁: 찬조금과 같은 장부(찬조금 탭)에 kind:'dona' 로 저장 — 찬조금 합계에는 들어가지 않음 */
+  const donaY = y => (D.sponsors || []).filter(x => +x.year === +y && x.kind === 'dona');
+  const donaSum = y => donaY(y).reduce((s,x) => s + (+x.amount || 0), 0);
   const sponSum = y => sponY(y).reduce((s,x) => s + (+x.amount || 0), 0);
   const FMR = '<span class="chip former">이전 회원</span>';
   /* ===== 통장 입출금 (정기모임 club / 골프 golf) — 0원에서 시작해 누적 잔액 계산 ===== */
-  const BANK_CAT = { club:{ 입금:['회비','찬조금','기존 통장 이관','이자','골프 대납 정산','기타 입금'], 출금:['정기모임','경조사','임원진 모임','선물·행사품','불우이웃돕기','대외활동','골프 대납','수수료','기타 지출'] },
+  const BANK_CAT = { club:{ 입금:['회비','찬조금','성금기탁','기존 통장 이관','이자','골프 대납 정산','기타 입금'], 출금:['정기모임','경조사','임원진 모임','선물·행사품','불우이웃돕기','대외활동','골프 대납','수수료','기타 지출'] },
                      golf:{ 입금:['회비','찬조금','이자','기존 골프 자금','기타 입금'], 출금:['라운딩 비용','식대','캐디피 지원','골프공 지원','시상·찬조','정기모임 통장 정산','반환','수수료','기타 지출'] } };
   let bankF = { club:'', golf:'' }, golfY = '';
   function bankAll(acct){
@@ -3384,6 +3400,18 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
           + (A ? '<td>' + (x.manual ? '<button type="button" class="btn line xs" data-del="bankDel" data-id="' + esc(x.id) + '">삭제</button>' : '<span class="sub">은행</span>') + '</td>' : '') + '</tr>').join('')
         + '</tbody></table></div>' : empty((y ? y + '년 ' : '') + '입출금 내역이 없습니다'));
   }
+  /* 찬조금 · 성금기탁 표 (같은 모양, k = 'spon' | 'dona') */
+  function giftSec(k, A){
+    const dn = k === 'dona', p = dn ? 'dn' : 'sn', L = dn ? donaY(duesYear) : sponY(duesYear), tot = dn ? donaSum(duesYear) : sponSum(duesYear), nm = dn ? '성금기탁' : '찬조금';
+    const opts = (D.members || []).concat(D.former || []).slice().sort((a,b) => String(a.company).localeCompare(String(b.company), 'ko')).map(m => '<option value="' + m.row + '">' + esc(m.company) + ' · ' + esc(m.name) + '</option>').join('');
+    return ''
+      + (A ? '<div class="admin-box row-add spon"><input class="ein" type="date" id="' + p + '-date"><select class="ein" id="' + p + '-who"><option value="">' + (dn ? '기탁 업체 선택' : '회사명 선택') + '</option>'
+        + (dn ? '<option value="0">직접 입력 (외부 업체)</option>' + opts : opts + '<option value="0">직접 입력 (외부)</option>')
+        + '</select><input class="ein" id="' + p + '-co" placeholder="' + (dn ? '외부 업체명·기탁자 (직접 입력 시)' : '외부 회사명·회원명 (직접 입력 시)') + '"><input class="ein" id="' + p + '-amt" inputmode="numeric" placeholder="금액"><input class="ein" id="' + p + '-memo" placeholder="' + (dn ? '메모 (용도 등)' : '메모') + '"><button type="button" class="btn sm" data-a="' + p + 'add">추가</button></div>' : '')
+      + (L.length ? '<div class="m-tbl tight spon cmp"><table><thead><tr><th>일자</th><th>' + (dn ? '기탁자' : '회원명') + '</th><th>' + (dn ? '업체명' : '회사명') + '</th><th class="y-num">금액</th><th>메모</th>' + (A ? '<th></th>' : '') + '</tr></thead><tbody>'
+        + L.slice().sort((a,b) => String(b.date).localeCompare(String(a.date))).map(x => '<tr><td>' + esc(x.date || '-') + '</td><td>' + esc(x.name) + (isNew('dues', x.createdAt) ? NEW : '') + '</td><td class="co"><span class="cn">' + esc(x.company) + '</span>' + (x.memo ? '<span class="sub mob-memo">' + esc(x.memo) + '</span>' : '') + '</td><td class="y-num">' + won(x.amount) + '원</td><td>' + esc(x.memo || '') + '</td>' + (A ? '<td><button type="button" class="btn line sm" data-del="sponDel" data-id="' + esc(x.id) + '">삭제</button></td>' : '') + '</tr>').join('')
+        + '<tr class="tot"><td colspan="3"><b>합계</b></td><td class="y-num"><b>' + won(tot) + '원</b></td><td colspan="' + (A ? 2 : 1) + '"></td></tr></tbody></table></div>' : empty(duesYear + '년 ' + nm + ' 내역이 없습니다'));
+  }
   function vDues(){
     const byName = (a,b) => (a.former ? 1 : 0) - (b.former ? 1 : 0) || String(a.name).localeCompare(String(b.name), 'ko', { numeric:true });
     const A = can('dues'), all = yMem(duesYear).slice().sort(byName), fee = D.fee;
@@ -3393,20 +3421,16 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     const list = all.filter(m => !duesF || (duesF === 'inv' ? !!invOf(m.row).req : null) || dst(+duesOf(m.row).paid || 0, duesOf(m.row))[0] === duesF);
     if (duesView === 'hist') return vDuesHist();
     const cy = new Date().getFullYear();
-    return bar(DSEC.find(d => d[0] === duesSec)[1], duesSec === 'spon' ? duesYear + '년 찬조금 내역입니다. ' + (A ? '아래에서 추가·삭제합니다.' : '') : duesSec === 'bank' ? duesYear + '년 통장 입출금 내역입니다. ' + (A ? '새 거래는 아래 입력줄로 추가합니다.' : '') : (duesYear === cy ? '올해(' + cy + '년) 납부 현황입니다. ' : duesYear + '년 납부 현황입니다. ') + (A ? '납부액과 날짜를 고친 뒤 저장하세요.' : ''),
+    return bar(DSEC.find(d => d[0] === duesSec)[1], duesSec === 'spon' ? duesYear + '년 찬조금 내역입니다. ' + (A ? '아래에서 추가·삭제합니다.' : '') : duesSec === 'dona' ? duesYear + '년 성금기탁 내역입니다. 협의회와 뜻을 함께하는 업체의 기탁금입니다. ' + (A ? '아래에서 추가·삭제합니다.' : '') : duesSec === 'bank' ? duesYear + '년 통장 입출금 내역입니다. ' + (A ? '새 거래는 아래 입력줄로 추가합니다.' : '') : (duesYear === cy ? '올해(' + cy + '년) 납부 현황입니다. ' : duesYear + '년 납부 현황입니다. ') + (A ? '납부액과 날짜를 고친 뒤 저장하세요.' : ''),
         '<div class="m-right"><div class="seg"><button type="button" data-dv="year" aria-pressed="true">' + duesYear + '년</button><button type="button" data-dv="hist" aria-pressed="false">연도별 내역</button></div>'
         + '<select class="m-inp" id="dues-year" style="flex:0 1 110px" aria-label="연도 선택">' + yrs.map(y => '<option value="' + y + '"' + (y === duesYear ? ' selected' : '') + '>' + y + '년</option>').join('') + '</select></div>')
       + '<div class="dsec-nav" role="tablist">' + DSEC.map(d => '<button type="button" data-dsec="' + d[0] + '" aria-pressed="' + (duesSec === d[0]) + '">' + d[1] + '</button>').join('') + '</div>'
       + (!A && duesSec === 'dues' && duesView !== 'hist' ? invCard() : '')
-      + '<div class="summary sec-' + duesSec + '"><div class="sum"><span>' + duesYear + '년 걷힌 회비</span><b>' + won(got) + '원</b><div class="meter"><i style="width:' + (total ? got/total*100 : 0) + '%"></i></div></div>'
+      + '<div class="summary sec-' + (duesSec === 'dona' ? 'spon' : duesSec) + '"><div class="sum"><span>' + duesYear + '년 걷힌 회비</span><b>' + won(got) + '원</b><div class="meter"><i style="width:' + (total ? got/total*100 : 0) + '%"></i></div></div>'
       + '<div class="sum"><span>납부율</span><b>' + (total ? Math.round(got/total*100) : 0) + '%</b><span>연회비 ' + won(fee) + '원</span></div>'
       + '<div class="sum"><span>찬조금</span><b>' + won(spon) + '원</b><span>' + spl.length + '건</span></div>'
       + '<div class="sum"><span>잔액 (' + (duesYear === cy ? (bk.last ? bk.last + ' 기준' : '현재') : duesYear + '년 말 기준') + ')</span><b>' + won(bk.end) + '원</b><span>입금 ' + won(bk.inn) + '<br>출금 ' + won(bk.out) + '</span></div></div>'
-      + (duesSec === 'spon' ? (''
-      + (A ? '<div class="admin-box row-add spon"><input class="ein" type="date" id="sn-date"><select class="ein" id="sn-who"><option value="">회사명 선택</option>' + (D.members || []).concat(D.former || []).slice().sort((a,b) => String(a.company).localeCompare(String(b.company), 'ko')).map(m => '<option value="' + m.row + '">' + esc(m.company) + ' · ' + esc(m.name) + '</option>').join('') + '<option value="0">직접 입력 (외부)</option></select><input class="ein" id="sn-co" placeholder="외부 회사명·회원명 (직접 입력 시)"><input class="ein" id="sn-amt" inputmode="numeric" placeholder="금액"><input class="ein" id="sn-memo" placeholder="메모"><button type="button" class="btn sm" data-a="snadd">추가</button></div>' : '')
-      + (spl.length ? '<div class="m-tbl tight spon cmp"><table><thead><tr><th>일자</th><th>회원명</th><th>회사명</th><th class="y-num">금액</th><th>메모</th>' + (A ? '<th></th>' : '') + '</tr></thead><tbody>'
-        + spl.slice().sort((a,b) => String(b.date).localeCompare(String(a.date))).map(x => '<tr><td>' + esc(x.date || '-') + '</td><td>' + esc(x.name) + (isNew('dues', x.createdAt) ? NEW : '') + '</td><td class="co"><span class="cn">' + esc(x.company) + '</span>' + (x.memo ? '<span class="sub mob-memo">' + esc(x.memo) + '</span>' : '') + '</td><td class="y-num">' + won(x.amount) + '원</td><td>' + esc(x.memo || '') + '</td>' + (A ? '<td><button type="button" class="btn line sm" data-del="sponDel" data-id="' + esc(x.id) + '">삭제</button></td>' : '') + '</tr>').join('')
-        + '<tr class="tot"><td colspan="3"><b>합계</b></td><td class="y-num"><b>' + won(spon) + '원</b></td><td colspan="' + (A ? 2 : 1) + '"></td></tr></tbody></table></div>' : empty(duesYear + '년 찬조금 내역이 없습니다'))
+      + (duesSec === 'spon' || duesSec === 'dona' ? (giftSec(duesSec, A)
       ) : duesSec === 'bank' ? (''
       + '<p class="dsec-note">정기모임 통장(국민 250501-04-318521) 기준 · 0원에서 시작한 누적 잔액</p>'
       + ledger('club', duesYear)
@@ -3757,6 +3781,12 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       const a = d.bkadd, amt = num(val('bk-amt-' + a)), k = val('bk-kind-' + a);
       if (!val('bk-date-' + a) || !val('bk-desc-' + a) || !amt) return flash('일자, 내용, 금액을 입력하세요.');
       return run(b, { action:'bankAdd', item:{ acct:a, date:val('bk-date-' + a), desc:val('bk-desc-' + a), cat:val('bk-cat-' + a), inn: k === '입금' ? amt : 0, out: k === '출금' ? amt : 0 } }, '입출금 내역을 추가했습니다.');
+    }
+    if (d.a === 'dnadd') {
+      const w = val('dn-who'), amt = num(val('dn-amt')); if (w === '' || !amt) return flash('기탁 업체와 금액을 입력하세요.');
+      const m = (D.members || []).concat(D.former || []).find(x => String(x.row) === w);
+      if (!m && !val('dn-co')) return flash('외부 업체명을 입력하세요.');
+      return run(b, { action:'sponAdd', item:{ kind:'dona', year:duesYear, date:val('dn-date'), row: m ? m.row : 0, company: m ? m.company : val('dn-co'), name: m ? m.name : '', amount:amt, memo:val('dn-memo') } }, '성금기탁을 추가했습니다.');
     }
     if (d.a === 'snadd') {
       const w = val('sn-who'), amt = num(val('sn-amt')); if (w === '' || !amt) return flash('회사명과 금액을 입력하세요.');
