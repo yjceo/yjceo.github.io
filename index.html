@@ -2846,8 +2846,8 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     const dl = '<button type="button" class="btn line sm" data-mfdown="' + esc(id) + '" data-nm="' + esc(nm || '식순') + '">내려받기</button>';
     if (!A) return '<span class="mf-tools" style="float:right;display:inline-flex;gap:6px;align-items:center">' + dl + '</span>';
     return '<span class="mf-tools" style="float:right;display:inline-flex;gap:6px;align-items:center">' + dl
-      + '<label class="btn line sm" style="cursor:pointer">다른 파일로 바꾸기<input type="file" hidden accept="image/*,.pdf,.hwp,.hwpx" data-mrep="' + k + '|' + esc(id) + '|' + t + '"></label>'
-      + '<button type="button" class="btn ghost sm" data-mfdel="' + k + '|' + esc(id) + '|' + t + '">삭제</button></span>';
+      + '<label class="btn line sm" style="cursor:pointer">파일교체<input type="file" hidden accept="image/*,.pdf,.hwp,.hwpx" data-mrep="' + k + '|' + esc(id) + '|' + t + '"></label>'
+      + '<button type="button" class="btn line sm" style="color:#c0392b;border-color:#e3b4ae" data-mfdel="' + k + '|' + esc(id) + '|' + t + '">삭제</button></span>';
   }
   function mfQuick(spec, file, btn){
     if (!can('meet')) return flash('정기모임 권한이 있는 분만 바꿀 수 있습니다.');
