@@ -2828,6 +2828,32 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     });
     return Promise.reject(new Error(/\.hwpx?$/i.test(f.name) ? '한글(HWP) 파일은 바로 볼 수 없습니다. 한글에서 [파일 → PDF로 저장하기] 한 뒤 그 PDF를 올려 주세요. (자동으로 그림으로 바뀌어 저장됩니다)' : f.name + ': 사진(JPG·PNG) 또는 PDF 파일만 올릴 수 있습니다.'));
   }
+  /* 정기모임 식순·자료: 열린 화면에서 바로 교체·삭제 (정기모임 권한자·총괄관리자만, 서버도 권한 확인) */
+  function mfTools(A, k, id, t, nm){
+    const dl = '<button type="button" class="btn line sm" data-mfdown="' + esc(id) + '" data-nm="' + esc(nm || '식순') + '">내려받기</button>';
+    if (!A) return '<span class="mf-tools" style="float:right;display:inline-flex;gap:6px;align-items:center">' + dl + '</span>';
+    return '<span class="mf-tools" style="float:right;display:inline-flex;gap:6px;align-items:center">' + dl
+      + '<label class="btn line sm" style="cursor:pointer">다른 파일로 바꾸기<input type="file" hidden accept="image/*,.pdf,.hwp,.hwpx" data-mrep="' + k + '|' + esc(id) + '|' + t + '"></label>'
+      + '<button type="button" class="btn ghost sm" data-mfdel="' + k + '|' + esc(id) + '|' + t + '">삭제</button></span>';
+  }
+  function mfQuick(spec, file, btn){
+    if (!can('meet')) return flash('정기모임 권한이 있는 분만 바꿀 수 있습니다.');
+    const p = String(spec).split('|'), k = p[0], id = p[1], t = p[2], md = (D.meetings || []).find(x => x.id === k) || {};
+    const keepAll = (md.files || []).map(f => f.id), old = (md.files || []).find(f => f.id === id) || {};
+    const body = { action:'meetSave', key:k, time:md.time || '', place:md.place || '', notes:md.notes || '', notify:false, keep: t === 'file' ? keepAll.filter(x => x !== id) : keepAll };
+    if (!file && t === 'prog') body.pdel = true;
+    flash(file ? '파일을 그림으로 바꿔 올리는 중… (몇 초 걸립니다)' : '삭제하는 중…'); if (btn) btn.disabled = true;
+    return toImg(file || null).then(img => {
+      if (img && t === 'prog') body.file = img;
+      if (img && t === 'file') body.files = [Object.assign(img, { label: old.label || old.name || file.name.replace(/\.[^.]+$/, '') })];
+      return call(body);
+    }).then(r => { if (btn) btn.disabled = false; if (!r.ok) return flash(r.error || '저장하지 못했습니다.'); flash(file ? (t === 'prog' ? '식순을 새 파일로 바꿨습니다.' : '자료를 새 파일로 바꿨습니다.') : (t === 'prog' ? '식순을 삭제했습니다.' : '자료를 삭제했습니다.')); load(true); })
+      .catch(err => { if (btn) btn.disabled = false; flash(err && err.message || '파일을 읽지 못했습니다.'); });
+  }
+  root.addEventListener('change', e => { const i = e.target; if (!i || !i.dataset || !i.dataset.mrep) return; const f = i.files && i.files[0]; const spec = i.dataset.mrep; i.value = ''; if (f) mfQuick(spec, f); });
+  root.addEventListener('dragover', e => { const v = e.target.closest && e.target.closest('[data-mdrop]'); if (!v) return; e.preventDefault(); v.style.outline = '3px dashed #2f8a4a'; });
+  root.addEventListener('dragleave', e => { const v = e.target.closest && e.target.closest('[data-mdrop]'); if (v && !v.contains(e.relatedTarget)) v.style.outline = ''; });
+  root.addEventListener('drop', e => { const v = e.target.closest && e.target.closest('[data-mdrop]'); if (!v) return; e.preventDefault(); v.style.outline = ''; const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) mfQuick(v.getAttribute('data-mdrop'), f); });
   function loadFile(q, target){
     target.innerHTML = '<div class="loading">불러오는 중…</div>';
     fileGet(q).then(res => {
@@ -3486,7 +3512,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       return '<article class="event' + (isPast ? ' past' : '') + (isNow ? ' now' : '') + '" data-mkey="' + a.key + '"><div class="ev-main">' + dateBox(a.date, isNew('meet', md.updatedAt))
         + '<div><button type="button" class="ev-title" data-meet="' + a.key + '" aria-expanded="' + open + '">' + a.m + '월 정기모임 <span class="car">' + (open ? '▲' : '▶') + '</span></button>' + (isNow ? ' <span class="dday">' + (dd(a.date) > 0 ? 'D-' + dd(a.date) : 'D-DAY') + '</span>' : '') + (isPast ? ' <span class="chip role">종료</span>' : '') + ((md.program || (md.files || []).length) && !open ? ' <button type="button" class="prog-hint" data-meet="' + a.key + '">식순보기 ▶</button>' : '')
         + '<div class="meta">' + esc(md.time || '시간 미정') + ' · ' + esc(md.place || '장소 미정') + '</div>' + r.btns + (locked ? lockNote(a) : '') + '</div>' + (isNow && !locked ? nudge(a) : '') + r.counts + '</div>'
-        + (open ? '<div class="ev-detail"><div class="ev-note"><b>특이사항</b><span>' + (esc(md.notes) || '없음') + '</span></div><div class="ev-prog"><h4>식순' + ((md.files || []).length ? ' + 자료' : '') + '</h4>' + (md.program || (md.files || []).length ? (md.program ? '<div class="mfile"><div class="mf-t">📋 식순</div><div class="viewer" data-mfid="' + esc(md.program.id) + '"></div></div>' : '') + (md.files || []).map(f => '<div class="mfile"><div class="mf-t">📎 ' + esc(f.label || f.name) + '</div><div class="viewer" data-mfid="' + esc(f.id) + '"></div></div>').join('') : '<div class="box">식순이 아직 등록되지 않았습니다.</div>') + '</div>'
+        + (open ? '<div class="ev-detail"><div class="ev-note"><b>특이사항</b><span>' + (esc(md.notes) || '없음') + '</span></div><div class="ev-prog"><h4>식순' + ((md.files || []).length ? ' + 자료' : '') + '</h4>' + (md.program || (md.files || []).length ? (md.program ? '<div class="mfile"><div class="mf-t">📋 식순' + mfTools(A, a.key, md.program.id, 'prog', a.m + '월 정기모임 식순') + '</div><div class="viewer" data-mfid="' + esc(md.program.id) + '"' + (A ? ' data-mdrop="' + a.key + '|' + esc(md.program.id) + '|prog" title="다른 파일을 여기로 끌어다 놓으면 바뀝니다"' : '') + '></div></div>' : '') + (md.files || []).map(f => '<div class="mfile"><div class="mf-t">📎 ' + esc(f.label || f.name) + mfTools(A, a.key, f.id, 'file', f.label || f.name) + '</div><div class="viewer" data-mfid="' + esc(f.id) + '"' + (A ? ' data-mdrop="' + a.key + '|' + esc(f.id) + '|file" title="다른 파일을 여기로 끌어다 놓으면 바뀝니다"' : '') + '></div></div>').join('') : '<div class="box">식순이 아직 등록되지 않았습니다.</div>') + '</div>'
           + (A ? '<div class="admin-box" style="grid-column:1/-1"><h4>정기모임 정보 입력</h4><div class="grid"><label>시간<input class="ein" id="mt-' + a.key + '" value="' + esc(md.time) + '" placeholder="예: 18:30"></label><label>장소<input class="ein" id="mp-' + a.key + '" value="' + esc(md.place) + '" placeholder="예: ○○가든"></label><label>식순 (사진·PDF)<input type="file" id="mf-' + a.key + '" accept="image/*,.pdf,.hwp,.hwpx"></label></div>'
             + (md.program ? '<label class="mf-keep"><input type="checkbox" id="mpdel-' + a.key + '"> 지금 식순 지우기</label>' : '')
             + '<div class="mf-add"><div class="mf-h">＋ 추가 자료 (여러 개 선택 가능 · 사진·PDF)</div>' + (md.files || []).map(f => '<label class="mf-keep"><input type="checkbox" data-mkeep="' + a.key + '" value="' + esc(f.id) + '" checked> ' + esc(f.label || f.name) + ' <span class="sub">(체크 해제 후 저장하면 삭제)</span></label>').join('') + '<input type="file" id="mx-' + a.key + '" multiple accept="image/*,.pdf,.hwp,.hwpx"></div>'
@@ -3742,6 +3768,22 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     if (d.a === 'cadd') { if (!val('c-title') || !val('c-date')) return flash('행사명과 날짜를 입력하세요.'); return run(b, { action:'eventAdd', kind:'civic', item:{ title:val('c-title'), date:val('c-date'), time:val('c-time'), place:val('c-place'), memo:val('c-memo') } }, '행사를 추가했습니다.'); }
     if (d.a === 'gadd') { if (!val('g-date')) return flash('날짜를 입력하세요.'); return run(b, { action:'eventAdd', kind:'golf', item:{ title:val('g-title') || '골프모임', date:val('g-date'), time:val('g-time'), course:val('g-course'), fee:num(val('g-fee')), memo:val('g-memo') } }, '골프 일정을 추가했습니다.'); }
     if (d.a === 'gdadd') { if (!val('gd-date') || !num(val('gd-amt'))) return flash('일자와 금액을 입력하세요.'); return run(b, { action:'golfdueAdd', item:{ date:val('gd-date'), kind:val('gd-kind'), desc:val('gd-desc'), amount:num(val('gd-amt')) } }, '골프 회비 내역을 추가했습니다.'); }
+    if (d.mfdown) {
+      b.disabled = true; const t0 = b.textContent; b.textContent = '받는 중…';
+      return fileGet({ kind:'meet', id:d.mfdown }).then(res => {
+        b.disabled = false; b.textContent = t0;
+        if (!res || !res.ok) return flash((res && res.error) || '파일을 받지 못했습니다.');
+        const bin = atob(res.data), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        const ext = (String(res.name || '').match(/\.[^.]+$/) || [res.type === 'application/pdf' ? '.pdf' : '.jpg'])[0];
+        const u = URL.createObjectURL(new Blob([u8], { type: res.type })), x = document.createElement('a');
+        x.href = u; x.download = String(d.nm || '식순').replace(/[\\/:*?"<>|]/g, '') + ext; document.body.appendChild(x); x.click(); x.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+      }).catch(() => { b.disabled = false; b.textContent = t0; flash('파일을 받지 못했습니다.'); });
+    }
+    if (d.mfdel) {
+      if (!can('meet')) return;
+      if (!b.dataset.sure2) { b.dataset.sure2 = '1'; b.textContent = '정말 삭제'; return; }
+      return mfQuick(d.mfdel, null, b);
+    }
     if (d.msave) {
       const k = d.msave, f = $('#mf-' + k).files[0], xs = Array.from((($('#mx-' + k) || {}).files) || []), st = $('#ms-' + k); b.disabled = true; st.textContent = f || xs.length ? '파일을 그림으로 바꿔 올리는 중… (몇 초 걸립니다)' : '저장하는 중…';
       const keep = $$('[data-mkeep="' + k + '"]').filter(x => x.checked).map(x => x.value), pdel = !!(($('#mpdel-' + k) || {}).checked);
