@@ -3522,7 +3522,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   function hub(){
     root.classList.add('on-hub');
     const t = today(), y = new Date().getFullYear();
-    const meets = []; for (const yy of [y, y+1]) for (const mm of [2,4,6,8,10,12]) meets.push(secondTue(yy, mm));
+    const meets = []; for (const yy of [y, y+1]) for (const mm of [2,4,6,8,10,12]) meets.push(meetDate(yy, mm));
     const nm = meets.filter(d => d >= t)[0], ng = (D.golf || []).map(x => x.date).filter(d => d >= t).sort()[0];
     const md = d => { if (!d) return '예정된 일정 없음'; const p = String(d).split('-'); return '다음 모임 ' + (+p[1]) + '월 ' + (+p[2]) + '일'; };
     const pend = (can('apply') ? (D.apps || []).filter(a => a.status === '접수').length : 0) + (can('inq') ? inqN() : 0);
@@ -3762,10 +3762,13 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   }
   const dateBox = (ds, nw) => { const d = new Date(ds + 'T00:00'); return '<div class="date">' + (nw ? '<div class="dnew">' + NEW + '</div>' : '') + '<div class="m">' + d.getFullYear() + '-' + pad(d.getMonth()+1) + '</div><div class="d">' + d.getDate() + '<span class="wd">(' + W[d.getDay()] + ')</span></div></div>'; };
   function secondTue(y, m){ const dow = new Date(y, m-1, 1).getDay(); return y + '-' + pad(m) + '-' + pad(1 + ((2 - dow + 7) % 7) + 7); }
+  /* 정기모임 날짜: 정기모임 권한자가 바꾼 날짜(명절 등)가 있으면 그 날짜, 없으면 짝수월 둘째 화요일 */
+  function meetDate(y, m){ const md = (D && D.meetings || []).find(x => x.id === y + '-' + pad(m)); return md && /^\d{4}-\d{2}-\d{2}$/.test(md.date || '') ? md.date : secondTue(y, m); }
   const openMeet = new Set();
   function vMeet(){
     const A = can('meet'), y = new Date().getFullYear(), t = today(), all = [];
-    for (const yy of [y-1, y, y+1]) for (const mm of [2,4,6,8,10,12]) all.push({ key: yy + '-' + pad(mm), date: secondTue(yy, mm), m: mm });
+    for (const yy of [y-1, y, y+1]) for (const mm of [2,4,6,8,10,12]) all.push({ key: yy + '-' + pad(mm), date: meetDate(yy, mm), base: secondTue(yy, mm), m: mm });
+    all.sort((p, q) => p.date.localeCompare(q.date));
     const up = all.filter(a => a.date >= t).slice(0, 3), past = all.filter(a => a.date < t).slice(-2).reverse();
     const dd = ds => Math.round((new Date(ds + 'T00:00') - new Date(t + 'T00:00')) / 864e5);
     const mdOf = a => (D.meetings || []).find(x => x.id === a.key) || {};
@@ -3806,9 +3809,9 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       const md = (D.meetings || []).find(x => x.id === a.key) || {}, locked = !isPast && dd(a.date) > 30, r = rsvpUI('m:' + a.key, isPast || locked), open = openMeet.has(a.key);
       return '<article class="event' + (isPast ? ' past' : '') + (isNow ? ' now' : '') + '" data-mkey="' + a.key + '"><div class="ev-main">' + dateBox(a.date, isNew('meet', md.updatedAt))
         + '<div><button type="button" class="ev-title" data-meet="' + a.key + '" aria-expanded="' + open + '">' + a.m + '월 정기모임 <span class="car">' + (open ? '▲' : '▶') + '</span></button>' + (isNow ? ' <span class="dday">' + (dd(a.date) > 0 ? 'D-' + dd(a.date) : 'D-DAY') + '</span>' : '') + (isPast ? ' <span class="chip role">종료</span>' : '') + ((md.program || (md.files || []).length) && !open ? ' <button type="button" class="prog-hint" data-meet="' + a.key + '">식순보기 ▶</button>' : '')
-        + '<div class="meta">' + esc(md.time || '시간 미정') + ' · ' + esc(md.place || '장소 미정') + '</div>' + r.btns + (locked ? lockNote(a) : '') + '</div>' + (isNow && !locked ? nudge(a) : '') + r.counts + '</div>'
+        + '<div class="meta">' + (a.date !== a.base ? '<span class="chip warn" title="원래 날짜 ' + a.base + '">📌 날짜 변경</span> ' : '') + esc(md.time || '시간 미정') + ' · ' + esc(md.place || '장소 미정') + '</div>' + r.btns + (locked ? lockNote(a) : '') + '</div>' + (isNow && !locked ? nudge(a) : '') + r.counts + '</div>'
         + (open ? '<div class="ev-detail"><div class="ev-note"><b>특이사항</b><span>' + (esc(md.notes) || '없음') + '</span></div><div class="ev-prog"><h4>식순' + ((md.files || []).length ? ' + 자료' : '') + '</h4>' + (md.program || (md.files || []).length ? (md.program ? '<div class="mfile"><div class="mf-t" style="display:flex;align-items:center;gap:8px;min-height:27px">📋 식순' + mfTools(A, a.key, md.program.id, 'prog', a.m + '월 정기모임 식순') + '</div><div class="viewer" data-mfid="' + esc(md.program.id) + '"' + (A ? ' data-mdrop="' + a.key + '|' + esc(md.program.id) + '|prog" title="다른 파일을 여기로 끌어다 놓으면 바뀝니다"' : '') + '></div></div>' : '') + (md.files || []).map(f => '<div class="mfile"><div class="mf-t" style="display:flex;align-items:center;gap:8px;min-height:27px">📎 ' + esc(f.label || f.name) + mfTools(A, a.key, f.id, 'file', f.label || f.name) + '</div><div class="viewer" data-mfid="' + esc(f.id) + '"' + (A ? ' data-mdrop="' + a.key + '|' + esc(f.id) + '|file" title="다른 파일을 여기로 끌어다 놓으면 바뀝니다"' : '') + '></div></div>').join('') : '<div class="box">식순이 아직 등록되지 않았습니다.</div>') + '</div>'
-          + (A ? '<div class="admin-box" style="grid-column:1/-1"><h4>정기모임 정보 입력</h4><div class="grid"><label>시간<input class="ein" id="mt-' + a.key + '" value="' + esc(md.time) + '" placeholder="예: 18:30"></label><label>장소<input class="ein" id="mp-' + a.key + '" value="' + esc(md.place) + '" placeholder="예: ○○가든"></label><label>식순 (사진·PDF)<input type="file" id="mf-' + a.key + '" accept="image/*,.pdf,.hwp,.hwpx"></label></div>'
+          + (A ? '<div class="admin-box" style="grid-column:1/-1"><h4>정기모임 정보 입력</h4><div class="grid"><label>날짜 <small class="sub">(기본 ' + a.base.slice(5).replace('-', '/') + ' 둘째 화요일)</small><input type="date" class="ein" id="md-' + a.key + '" value="' + a.date + '" data-base="' + a.base + '"></label><label>시간<input class="ein" id="mt-' + a.key + '" value="' + esc(md.time) + '" placeholder="예: 18:30"></label><label>장소<input class="ein" id="mp-' + a.key + '" value="' + esc(md.place) + '" placeholder="예: ○○가든"></label><label>식순 (사진·PDF)<input type="file" id="mf-' + a.key + '" accept="image/*,.pdf,.hwp,.hwpx"></label></div>'
             + (md.program ? '<label class="mf-keep"><input type="checkbox" id="mpdel-' + a.key + '"> 지금 식순 지우기</label>' : '')
             + '<div class="mf-add"><div class="mf-h">＋ 추가 자료 (여러 개 선택 가능 · 사진·PDF)</div>' + (md.files || []).map(f => '<label class="mf-keep"><input type="checkbox" data-mkeep="' + a.key + '" value="' + esc(f.id) + '" checked> ' + esc(f.label || f.name) + ' <span class="sub">(체크 해제 후 저장하면 삭제)</span></label>').join('') + '<input type="file" id="mx-' + a.key + '" multiple accept="image/*,.pdf,.hwp,.hwpx"></div>'
             + '<p class="sub mf-tip">올린 사진·PDF는 자동으로 그림으로 바뀌어 저장되고, 회원 화면에서 바로 보입니다. 한글(HWP)은 한글에서 [파일 → PDF로 저장하기] 후 PDF를 올려 주세요.</p>'
@@ -3817,7 +3820,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
           + '</div>' : '') + '</article>';
     };
     const big = up.filter((a, i) => i === 0 || openMeet.has(a.key) || (mdOf(a).time && mdOf(a).place)), small = up.filter(a => big.indexOf(a) < 0);
-    return bar('정기모임 일정', '짝수월 둘째 화요일. 모임 이름을 누르면 식순과 특이사항이 보입니다. 인원을 누르면 명단이 나옵니다.') + ('speechSynthesis' in window && !adm() ? '<div class="snd-row"><button type="button" class="snd-tg' + (sndOn ? ' on' : '') + '" data-snd="1">' + (sndOn ? '🔊 음성 안내 켜짐' : '🔇 음성 안내 꺼짐') + '</button></div>' : '')
+    return bar('정기모임 일정', '짝수월 둘째 화요일 (명절 등으로 바뀌면 📌 표시). 모임 이름을 누르면 식순과 특이사항이 보입니다. 인원을 누르면 명단이 나옵니다.') + ('speechSynthesis' in window && !adm() ? '<div class="snd-row"><button type="button" class="snd-tg' + (sndOn ? ' on' : '') + '" data-snd="1">' + (sndOn ? '🔊 음성 안내 켜짐' : '🔇 음성 안내 꺼짐') + '</button></div>' : '')
       + '<div class="events">' + big.map((a, i) => card(a, false, i === 0)).join('') + '</div>' + (small.length ? '<h3 class="h-sub">다음 모임</h3><div class="ev-rows">' + small.map(a => row(a, false)).join('') + '</div>' : '') + '<h3 class="h-sub">지난 모임</h3><div class="ev-rows">' + past.map(a => openMeet.has(a.key) ? card(a, true) : row(a, true)).join('') + '</div>';
   }
   function evList(kind){
@@ -4124,7 +4127,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     if (d.msave) {
       const k = d.msave, f = $('#mf-' + k).files[0], xs = Array.from((($('#mx-' + k) || {}).files) || []), st = $('#ms-' + k); b.disabled = true; st.textContent = f || xs.length ? '파일을 그림으로 바꿔 올리는 중… (몇 초 걸립니다)' : '저장하는 중…';
       const keep = $$('[data-mkeep="' + k + '"]').filter(x => x.checked).map(x => x.value), pdel = !!(($('#mpdel-' + k) || {}).checked);
-      return Promise.all([toImg(f)].concat(xs.map(toImg))).then(arr => call({ action:'meetSave', key:k, time:val('mt-' + k), place:val('mp-' + k), notes:$('#mn-' + k).value, file: arr[0], files: arr.slice(1).map((x, i) => Object.assign(x, { label: xs[i].name.replace(/\.[^.]+$/, '') })), keep, pdel }))
+      return Promise.all([toImg(f)].concat(xs.map(toImg))).then(arr => call({ action:'meetSave', key:k, date: (v => !v || v === (($('#md-' + k) || {}).dataset || {}).base ? '' : v)(val('md-' + k)), time:val('mt-' + k), place:val('mp-' + k), notes:$('#mn-' + k).value, file: arr[0], files: arr.slice(1).map((x, i) => Object.assign(x, { label: xs[i].name.replace(/\.[^.]+$/, '') })), keep, pdel }))
         .then(r => { b.disabled = false; if (!r.ok) { st.textContent = r.error; return; } flash('정기모임 정보를 저장했습니다.'); load(true); })
         .catch(err => { b.disabled = false; st.textContent = err.message; });
     }
