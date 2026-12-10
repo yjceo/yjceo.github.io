@@ -455,7 +455,7 @@
 #yceo-m .post{display:grid;gap:4px;background:#fff!important;border:1px solid var(--line)!important;border-radius:12px;padding:16px 18px!important;text-align:left;width:100%;cursor:pointer;color:#162120!important;font-size:17px!important}
 #yceo-m .post:hover{border-color:#2f8a4a!important}
 #yceo-m .post .pm{font-size:14px;color:var(--muted)}
-#yceo-mv .post-body{white-space:pre-wrap;font-size:17px;margin:4px 0 16px}
+#yceo-mv .post-body{white-space:pre-wrap;font-size:17px;margin:4px 0 16px}#yceo-mv .post-body a.post-link{color:#1b6fd1;text-decoration:underline;word-break:break-all}
 #yceo-mv .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
 #yceo-mv .gimg img{width:100%;border-radius:8px;border:1px solid var(--line)}
 #yceo-mv .filelist{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
@@ -3328,12 +3328,18 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     }));
   }
   /* 게시판 */
+  /* 게시판 본문의 인터넷 주소(https://… · www.…)를 눌러서 열리는 링크로 (모바일청첩장 등) — esc 한 글자에 적용 */
+  const linkify = h => String(h).replace(/(https?:\/\/|www\.)[^\s<]+/g, u => {
+    const t = (/(?:[.,;:!?)\]]|&quot;|&#39;)+$/.exec(u) || [''])[0], url = u.slice(0, u.length - t.length);
+    if (!url || /^(https?:\/\/|www\.)$/.test(url)) return u;
+    return '<a class="post-link" href="' + (/^www\./.test(url) ? 'https://' : '') + url + '" target="_blank" rel="noopener">' + url + '</a>' + t;
+  });
   function showPost(p, ex){
     if (!p) return;
     const A = can(ex ? 'execBoard' : 'board'), FK = ex ? 'execpost' : 'post';
     const imgs = (p.files || []).filter(f => /^image\//.test(f.type)), oth = (p.files || []).filter(f => !/^image\//.test(f.type));
     openV(top(esc(p.title), esc(p.author) + ' · ' + new Date(p.createdAt).toLocaleDateString('ko-KR'))
-      + '<div class="post-body">' + esc(p.body) + '</div>'
+      + '<div class="post-body">' + linkify(esc(p.body)) + '</div>'
       + (imgs.length ? '<div class="gallery">' + imgs.map((f,i) => '<div class="gimg" id="pg' + i + '"></div>').join('') + '</div>' : '')
       + (oth.length ? '<div class="filelist">' + oth.map((f,i) => '<button type="button" class="doc" data-pf="' + i + '">📎 ' + esc(f.name) + '</button>').join('') + '</div>' : '')
       + '<div class="foot"><span class="note"></span>' + (A ? '<button type="button" class="btn line" data-pdel>삭제</button><button type="button" class="btn" data-pedit>수정</button>' : '') + '</div>');
