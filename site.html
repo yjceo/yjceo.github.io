@@ -996,6 +996,7 @@
 @media (max-width:640px){#yceo-apply .fp-head,#yceo-mv .fp-head{grid-template-columns:100px 1fr}#yceo-apply .fp-head img,#yceo-mv .fp-head img{width:86px;height:40px;margin-left:0}#yceo-apply .fp-head h3,#yceo-mv .fp-head h3{padding-right:0}}
 /* 회비: 이전 회원 · 비고 · 찬조금 */
 #yceo-m .chip.former{background:#eef0ee;color:#6b746e;border:1px solid #d9dfda}
+#yceo-mv .quit-box .hint{margin:4px 0 8px;font-size:13.5px;color:#4b5550;line-height:1.55}#yceo-mv .quit-box .q-l{display:flex;flex-direction:column;gap:4px;margin:6px 0;font-size:13px;color:#4b5550}#yceo-mv .quit-box .qnote{flex:1;font-size:13px;color:#b42318}#yceo-mv .chip.warn{background:var(--warnbg);color:var(--warn)}
 #yceo-m tr.fmr td{background:#fafbfa}
 #yceo-m tr.fmr td b{color:#5d6660}
 #yceo-m .m-tbl.dues td.y-num{white-space:nowrap}
@@ -3129,6 +3130,42 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       });
     });
   }
+  /* 회원 탈퇴: 본인은 '탈퇴 신청'만 → 사무국(회원명부 권한자·총괄관리자)이 확인 후 '탈퇴 처리'
+     탈퇴 처리 = 이전 회원 (로그인·회원명부에서 빠지고 회비·참석 기록은 남음, 입회신청 관리에서 재가입 복구) */
+  function quitBox(m, A){
+    const ME = !!D.me && +D.me.row === +m.row;
+    if (ME) return '<div class="admin-box quit-box"><h4>회원 탈퇴</h4>' + (m.quit
+      ? '<p class="hint">' + esc(qAt(m.quit)) + '에 탈퇴를 신청했습니다. 사무국에서 확인한 뒤 처리합니다.' + (qWhy(m.quit) ? '<br>사유: ' + esc(qWhy(m.quit)) : '') + '</p><div class="foot"><span class="qnote"></span><button type="button" class="btn line" id="q-cancel">탈퇴 신청 취소</button></div>'
+      : '<p class="hint">탈퇴를 신청하면 사무국에서 확인한 뒤 처리합니다. 처리되면 로그인과 회원명부에서 빠지며, 그동안의 회비 기록은 협의회 장부에 남습니다.</p><div class="foot"><span class="qnote"></span><button type="button" class="btn line" id="q-open">탈퇴 신청</button></div>') + '</div>';
+    if (!A) return '';
+    return '<div class="admin-box quit-box"><h4>탈퇴 처리</h4>' + (m.quit ? '<p class="hint"><span class="chip warn">탈퇴 신청</span> ' + esc(qAt(m.quit)) + (qWhy(m.quit) ? ' · 사유: ' + esc(qWhy(m.quit)) : '') + '</p>' : '<p class="hint">탈퇴 신청이 없는 회원입니다. 본인 의사를 확인한 경우에만 처리해 주세요.</p>')
+      + '<div class="foot"><span class="qnote"></span><button type="button" class="btn line" id="q-do" style="color:#b42318;border-color:#f1b8b1">탈퇴 처리</button></div></div>';
+  }
+  function wireQuit(m, A){
+    const box = mv.querySelector('.quit-box'); if (!box) return;
+    const qn = t => { const n = box.querySelector('.qnote'); if (n) n.textContent = t; };
+    const done = (r, msg) => { if (!r.ok) { qn(r.error || '처리하지 못했습니다.'); return false; } flash(msg); closeV(); load(true); return true; };
+    const op = box.querySelector('#q-open');
+    if (op) op.addEventListener('click', () => {
+      box.querySelector('.foot').outerHTML = '<label class="q-l">탈퇴 사유 (선택)<textarea class="ein" id="q-why" rows="2" maxlength="200" placeholder="예: 폐업, 사업장 이전 등"></textarea></label>'
+        + '<label class="q-l">본인 확인을 위해 비밀번호를 입력해 주세요<input class="ein" id="q-pw" type="password" autocomplete="current-password"></label>'
+        + '<div class="foot"><span class="qnote"></span><button type="button" class="btn line" id="q-back">취소</button><button type="button" class="btn" id="q-send">탈퇴 신청하기</button></div>';
+      box.querySelector('#q-back').addEventListener('click', () => showCard(m, false));
+      box.querySelector('#q-send').addEventListener('click', function(){
+        const pw = box.querySelector('#q-pw').value; if (!pw) return qn('비밀번호를 입력해 주세요.');
+        this.disabled = true; qn('신청하는 중…');
+        call({ action:'quitReq', pw, reason: box.querySelector('#q-why').value.trim() }).then(r => { this.disabled = false; done(r, '탈퇴를 신청했습니다. 사무국에서 확인 후 처리합니다.'); });
+      });
+    });
+    const cc = box.querySelector('#q-cancel');
+    if (cc) cc.addEventListener('click', function(){ this.disabled = true; call({ action:'quitReq', cancel:true }).then(r => { this.disabled = false; done(r, '탈퇴 신청을 취소했습니다.'); }); });
+    const qd = box.querySelector('#q-do');
+    if (qd) qd.addEventListener('click', () => {
+      box.querySelector('.foot').innerHTML = '<span class="qnote">' + esc(m.name) + ' 님을 탈퇴 처리할까요? 로그인·회원명부에서 빠지고 회비 기록은 남습니다.</span><button type="button" class="btn line" id="q-no">아니오</button><button type="button" class="btn" id="q-yes" style="background:#b42318">예, 탈퇴 처리</button>';
+      box.querySelector('#q-no').addEventListener('click', () => showCard(m, false));
+      box.querySelector('#q-yes').addEventListener('click', function(){ this.disabled = true; call({ action:'quit', row:m.row }).then(r => { this.disabled = false; done(r, m.name + ' 님을 탈퇴 처리했습니다. (입회신청 관리 › 이전 회원에서 복구 가능)'); }); });
+    });
+  }
   function showCard(m, editing){
     const A = can('roster'), SELF = !!D.me && +D.me.row === +m.row && !A, CAN = A || SELF, E = CAN && editing;
     const ci = (f, ph) => '<input class="ein" data-f="' + f + '" value="' + esc(m[f]) + '"' + (ph ? ' placeholder="' + ph + '"' : '') + '>';
@@ -3146,8 +3183,9 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
         + '<label class="ck"><input type="checkbox" id="ms-golf"' + (m.golf ? ' checked' : '') + '> 골프회원</label>'
         + '</div>' + (adm() ? '<h4 class="perm-h">페이지별 편집 권한 <small style="font-weight:500;color:#6b746e">— 보기는 누구나, 체크한 페이지만 등록·수정·삭제 (총괄관리자만 지정)</small></h4><div class="perm-grid">'
         + PERMS.map(p => '<label title="' + p[1] + ': ' + p[2] + '"><input type="checkbox" class="ms-perm" value="' + p[0] + '"' + (permArr(m.perm).indexOf(p[0]) >= 0 ? ' checked' : '') + '><span><b>' + p[1] + '</b><small>' + p[2] + '</small></span></label>').join('')
-        + '</div>' : '') + '<div class="foot"><span class="note"></span><button type="button" class="btn" id="ms-save">저장</button></div></div>' : ''));
+        + '</div>' : '') + '<div class="foot"><span class="note"></span><button type="button" class="btn" id="ms-save">저장</button></div></div>' : '') + quitBox(m, A));
     const cz = mv.querySelector('#mv-card');
+    wireQuit(m, A);
     $$('[data-cedit]', mv).forEach(x => x.addEventListener('click', () => showCard(m, x.getAttribute('data-cedit') === '1')));
     const cs = mv.querySelector('[data-csave]');
     if (cs) cs.addEventListener('click', () => {
@@ -3522,7 +3560,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       + '<div class="m-tool"><input class="m-inp" id="q-roster" type="search" placeholder="회원명, 회사명, 생산품으로 검색" value="' + esc(qRoster) + '"></div>'
       + '<div class="legend">' + (can('roster') ? '<span>📝 신청서</span>' : '') + '<span>🏢 사업자등록증</span><span>🏭 공장등록증</span><span>📇 명함</span>' + (can('roster') ? '<span>🔑 비밀번호 초기화</span>' : '') + '</div>'
       + (list.length ? '<div class="m-tbl tight roster"><table><thead><tr><th>회원명 / 직책</th><th>회사명</th><th>주생산품</th><th>연락처</th><th>관리</th></tr></thead><tbody>'
-        + list.map((m, i) => (i === 0 && nOff ? grp('임원진', nOff) : '') + (i === nOff && nOff && i < list.length ? grp('일반회원', list.length - nOff) : '') + '<tr' + (m.mine ? ' class="mine"' : '') + '><td><button type="button" class="lk" data-card="' + m.row + '">' + esc(m.name) + '</button>' + (m.position ? '<span class="pos">' + esc(m.position) + '</span>' : '') + (m.title ? ' <span class="chip role">' + esc(m.title) + '</span>' : '') + (m.golf && (adm() || (D.me && D.me.golf)) ? ' <span class="chip golf">골프</span>' : '') + (can('roster') ? permArr(m.perm).map(x => ' <span class="chip pm" title="' + PERMS.find(p => p[0] === x)[2] + '">' + PERMS.find(p => p[0] === x)[1] + '</span>').join('') : '') + (isNew('roster', toTime(m.approvedAt)) ? NEW : '') + '</td>'
+        + list.map((m, i) => (i === 0 && nOff ? grp('임원진', nOff) : '') + (i === nOff && nOff && i < list.length ? grp('일반회원', list.length - nOff) : '') + '<tr' + (m.mine ? ' class="mine"' : '') + '><td><button type="button" class="lk" data-card="' + m.row + '">' + esc(m.name) + '</button>' + (m.position ? '<span class="pos">' + esc(m.position) + '</span>' : '') + (m.title ? ' <span class="chip role">' + esc(m.title) + '</span>' : '') + (m.quit ? ' <span class="chip warn">탈퇴 신청</span>' : '') + (m.golf && (adm() || (D.me && D.me.golf)) ? ' <span class="chip golf">골프</span>' : '') + (can('roster') ? permArr(m.perm).map(x => ' <span class="chip pm" title="' + PERMS.find(p => p[0] === x)[2] + '">' + PERMS.find(p => p[0] === x)[1] + '</span>').join('') : '') + (isNew('roster', toTime(m.approvedAt)) ? NEW : '') + '</td>'
           + '<td class="nowrap"><button type="button" class="lk" data-card="' + m.row + '">' + esc(m.company) + '</button></td><td class="wrap prod">' + esc(m.product) + '</td><td class="nowrap ph">' + esc(m.phone || '-') + '</td><td>' + icons(m) + '</td></tr>').join('')
         + '</tbody></table></div>' : empty(all.length ? '검색 결과가 없습니다' : '아직 정회원이 없습니다', all.length ? '' : '입회신청 관리에서 승인하면 이곳에 자동으로 올라옵니다.'));
   }
@@ -3803,8 +3841,8 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   function vApply(){
     const list = (D.apps || []).filter(o => !appF || o.status === appF).sort((a,b) => toTime(b.at) - toTime(a.at));
     const pend = (D.apps || []).filter(o => o.status === '접수').length;
-    return bar('입회신청 관리', '서류의 📝 아이콘으로 신청서를 확인한 뒤, 상태 칸의 [승인] 버튼을 누르면 정회원이 되어 회원명부에 자동 등록됩니다. 대기 ' + pend + '건',
-        '<select class="m-inp" id="app-f" style="flex:0 1 170px"><option value="">전체</option><option value="접수"' + (appF === '접수' ? ' selected' : '') + '>접수 (대기)</option><option value="정회원"' + (appF === '정회원' ? ' selected' : '') + '>정회원</option><option value="반려"' + (appF === '반려' ? ' selected' : '') + '>반려</option></select>')
+    return bar('입회신청 관리', '서류의 📝 아이콘으로 신청서를 확인한 뒤, 상태 칸의 [승인] 버튼을 누르면 정회원이 되어 회원명부에 자동 등록됩니다. 대기 ' + pend + '건' + (quitN() ? ' · 탈퇴 신청 ' + quitN() + '건 (회원명부에서 회원 이름을 눌러 처리)' : ''),
+        '<select class="m-inp" id="app-f" style="flex:0 1 170px"><option value="">전체</option><option value="접수"' + (appF === '접수' ? ' selected' : '') + '>접수 (대기)</option><option value="정회원"' + (appF === '정회원' ? ' selected' : '') + '>정회원</option><option value="반려"' + (appF === '반려' ? ' selected' : '') + '>반려</option><option value="이전회원"' + (appF === '이전회원' ? ' selected' : '') + '>이전 회원 (탈퇴)</option></select>')
       + (list.length ? '<div class="m-tbl apps"><table><thead><tr><th>접수일</th><th>회원명</th><th>회사명</th><th>연락처</th><th>추천인</th><th>서류</th><th>상태 · 처리</th></tr></thead><tbody>'
         + list.map(o => '<tr><td>' + esc(String(o.at || '').slice(0, 10)) + (o.status === '접수' ? NEW : '') + '</td><td><b>' + esc(o.name) + '</b></td><td>' + esc(o.company) + '</td><td>' + esc(o.phone) + '</td><td>' + esc(o.rec1) + (o.rec2 ? ', ' + esc(o.rec2) : '') + '</td>'
           + '<td><div class="ico"><button type="button" title="신청서" aria-label="신청서 보기" data-app="' + o.row + '">📝<small>신청서</small></button>' + [['biz','🏢','사업자'],['fac','🏭','공장'],['card','📇','명함']].map(x => '<button type="button" title="' + KIND[x[0]][1] + (o[x[0]] ? ' 보기' : ' 미제출') + '" data-file="' + x[0] + '" data-row="' + o.row + '"' + (o[x[0]] ? ' class="has">' + x[1] + '<small>' + x[2] + ' ✓</small>' : ' class="no" disabled>' + x[1] + '<small>' + x[2] + '<em>미제출</em></small>') + '</button>').join('') + '</div></td>'
@@ -3828,9 +3866,13 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
           + ' <button type="button" class="btn line sm" data-del="inqDel" data-id="' + esc(o.id) + '">삭제</button></td></tr>').join('')
         + '</tbody></table></div>' : empty('해당하는 문의가 없습니다', '홈페이지 가입 안내의 [문의하기]로 보낸 문의가 이곳에 쌓입니다.'));
   }
+  /* 탈퇴 신청: 서버에 '신청일시|사유'로 저장 */
+  const qAt = s => String(s || '').split('|')[0], qWhy = s => String(s || '').split('|').slice(1).join('|');
+  const quitN = () => (D.members || []).filter(m => m.quit).length;
   function stCell(o){
     if (o.status === '접수') return '<span class="chip warn">대기</span> <button type="button" class="btn sm" data-ask="정회원" data-row="' + o.row + '">승인</button> <button type="button" class="btn line sm" data-ask="반려" data-row="' + o.row + '">반려</button>';
-    if (o.status === '정회원') return '<span class="chip ok">정회원</span><span class="sub">' + esc(o.doneAt) + ' 승인</span>';
+    if (o.status === '정회원') return '<span class="chip ok">정회원</span><span class="sub">' + esc(o.doneAt) + ' 승인</span>' + (o.quit ? ' <span class="chip warn">탈퇴 신청</span><span class="sub">' + esc(qAt(o.quit)) + ' 신청</span>' : '');
+    if (o.status === '이전회원') return '<span class="chip former">이전 회원</span>' + (o.quitAt ? '<span class="sub">' + esc(o.quitAt) + ' 탈퇴</span>' : '') + (can('roster') ? ' <button type="button" class="btn line sm" data-rejoin="' + o.row + '">재가입 복구</button>' : '');
     return '<span class="chip bad">반려</span> <button type="button" class="btn line sm" data-ask="접수" data-row="' + o.row + '">되돌리기</button>';
   }
 
@@ -3952,6 +3994,9 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       cell.innerHTML = '<span class="ask">' + msg + '</span> <button type="button" class="btn sm" data-sure="' + d.ask + '" data-row="' + o.row + '">예</button> <button type="button" class="btn line sm" data-cancel="' + o.row + '">아니오</button>';
       return;
     }
+    if (d.rejoin) { if (!can('roster')) return; const c = b.closest('[data-strow]'), o = findApp(d.rejoin);
+      c.innerHTML = '<span class="ask">' + esc(o.name) + ' 님을 다시 정회원으로 복구할까요?</span> <button type="button" class="btn sm" data-rejoinok="' + o.row + '">예</button> <button type="button" class="btn line sm" data-cancel="' + o.row + '">아니오</button>'; return; }
+    if (d.rejoinok) { if (!can('roster')) return; return run(b, { action:'rejoin', row:+d.rejoinok }, '정회원으로 복구했습니다. 회원명부에 다시 올라갑니다.'); }
     if (d.cancel) { const c = b.closest('[data-strow]'); c.innerHTML = stCell(findApp(d.cancel)); return; }
     if (d.sure) { if (!can('apply')) return; b.disabled = true; return setStatus(findApp(d.row), d.sure); }
     if (d.dsec) return goDsec(d.dsec);
