@@ -1734,7 +1734,7 @@ body.app #yceo-mo{top:0!important}
 </div>
 
 <script>
-var DEFAULT_PW = '00000000', PW_RULE = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[~!@*#])[A-Za-z\d~!@*#]{6,20}$/, PW_MSG = '비밀번호는 영문, 숫자, 특수문자(~ ! @ * #)를 모두 넣어 6~20자로 정해 주세요.';
+var DEFAULT_PW = '00000000', PW_RULE = /^[\x21-\x7E]{6,20}$/, PW_MSG = '비밀번호는 6~20자로 정해 주세요. (영문·숫자·특수문자 아무거나, 한글·띄어쓰기 제외)';
 (function(){
   /* ===== 여기 주소만 바꾸세요 ===== */
   var CONFIG = {
@@ -1964,7 +1964,7 @@ var DEFAULT_PW = '00000000', PW_RULE = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[~!@*#])[A-Z
     +   '<div class="sigbox"><canvas id="ya-sig" aria-label="서명란: 손가락이나 마우스로 서명"></canvas><div class="sig-row"><span>손가락이나 마우스로 서명란에 직접 서명해 주세요</span><button type="button" class="ya-btn line" id="ya-sig-clear" style="padding:4px 10px;font-size:13px">다시 쓰기</button></div></div>'
     +   '<div class="to"><span>여주시기업인협의회 <small>귀중</small></span><span class="to-r"><span class="ya-msg2" id="ya-msg2" role="status"></span><button type="button" class="ya-btn ya-save2" id="ya-submit2">저장하기</button></span></div></div>'
     + '</div>'
-    + '<div class="pwbox"><b>회원 전용 페이지 로그인 비밀번호</b><span>승인 후 <b>휴대폰 번호 + 이 비밀번호</b>로 회원 전용 페이지에 로그인합니다.</span><div class="pwrow"><input type="password" id="ya-pw" placeholder="영문+숫자+특수문자 6~20자" maxlength="20" autocomplete="new-password"><input type="password" id="ya-pw2" placeholder="비밀번호 확인" autocomplete="new-password"></div></div>'
+    + '<div class="pwbox"><b>회원 전용 페이지 로그인 비밀번호</b><span>승인 후 <b>휴대폰 번호 + 이 비밀번호</b>로 회원 전용 페이지에 로그인합니다.</span><div class="pwrow"><input type="password" id="ya-pw" placeholder="비밀번호 6~20자" maxlength="20" autocomplete="new-password"><input type="password" id="ya-pw2" placeholder="비밀번호 확인" autocomplete="new-password"></div></div>'
     + '<div class="agree"><label><input type="checkbox" id="ya-agree"> <b>개인정보 수집·이용에 동의합니다. (필수)</b></label><div style="margin-top:6px">수집 항목: 신청서 기재 내용과 첨부 서류 · 이용 목적: 입회 심사 및 회원 관리 · 보관 기간: 회원 탈퇴 시까지 (탈퇴 시 파기)<br>승인 후 회사명·업종·주생산품·대표자 성명은 홈페이지 ‘정회원사’에 공개됩니다.</div></div>'
     + '<div class="ya-foot"><span class="ya-msg" id="ya-msg" role="status"></span><button type="button" class="ya-btn" id="ya-submit">저장하기</button></div>'
     + '</div></div>';
@@ -3168,7 +3168,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     if (!m) return;
     openV(top('🔑 비밀번호 초기화', esc(m.name) + ' · ' + esc(m.company))
       + '<div class="pwbox"><dl><dt>아이디 (휴대폰)</dt><dd><b>' + esc(m.phone || '-') + '</b></dd><dt>임시 비밀번호</dt><dd><b class="pw-big">초기화하면 자동으로 만들어집니다</b></dd></dl>'
-      + '<p class="hint">초기화하면 지금 비밀번호는 더 이상 쓸 수 없습니다. 회원마다 다른 임시 비밀번호가 만들어지고, 회원이 임시 비밀번호로 로그인하면 새 비밀번호(영문+숫자+특수문자 6~20자)를 정해야 회원 화면을 이용할 수 있습니다.</p>'
+      + '<p class="hint">초기화하면 지금 비밀번호는 더 이상 쓸 수 없습니다. 회원마다 다른 임시 비밀번호가 만들어지고, 회원이 임시 비밀번호로 로그인하면 새 비밀번호(6~20자)를 정해야 회원 화면을 이용할 수 있습니다.</p>'
       + '<div class="foot"><span class="note"></span><button type="button" class="btn line" data-x>취소</button><button type="button" class="btn" id="pw-save">초기화</button></div></div>');
     mv.querySelector('#pw-save').addEventListener('click', function(){
       const b = this; b.disabled = true; note('초기화하는 중…');
@@ -3177,7 +3177,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
         if (!r.ok) return note(r.error || '초기화하지 못했습니다.');
         mv.querySelector('.pwbox').innerHTML = '<div class="pw-done"><b>초기화했습니다.</b><p>' + esc(m.name) + ' 님에게 아래 내용을 알려 주세요.</p><div class="pw-card">아이디: <b>' + esc(m.phone) + '</b><br>임시 비밀번호: <b class="pw-big">' + esc(r.pw || '') + '</b><br><small>로그인하면 새 비밀번호를 정하는 화면이 바로 나옵니다.</small></div>'
           + '<div class="foot"><button type="button" class="btn line sm" id="pw-copy">문자용 문구 복사</button><button type="button" class="btn" data-x>닫기</button></div></div>';
-        mv.querySelector('#pw-copy').addEventListener('click', function(){ const t = '[여주시기업인협의회] 회원 전용 페이지 로그인 안내\n홈페이지: https://yjceo.imweb.me\n아이디: ' + m.phone + '\n임시 비밀번호: ' + (r.pw || '') + '\n로그인하면 새 비밀번호(영문+숫자+특수문자 6~20자)를 정하는 화면이 나옵니다.'; const done = () => { this.textContent = '복사했습니다'; }; if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, done); else done(); });
+        mv.querySelector('#pw-copy').addEventListener('click', function(){ const t = '[여주시기업인협의회] 회원 전용 페이지 로그인 안내\n홈페이지: https://yjceo.imweb.me\n아이디: ' + m.phone + '\n임시 비밀번호: ' + (r.pw || '') + '\n로그인하면 새 비밀번호(6~20자)를 정하는 화면이 나옵니다.'; const done = () => { this.textContent = '복사했습니다'; }; if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, done); else done(); });
       });
     });
   }
@@ -3431,14 +3431,14 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     $('#m-main').innerHTML = '<div class="gate pwc"><h2>' + (D.me.row ? '' : '관리자 ') + '비밀번호 변경</h2>'
       + '<p>' + (forced === 'temp' ? '관리자가 발급한 <b>임시 비밀번호</b>로 로그인하셨습니다.<br>새 비밀번호를 정해야 회원 화면을 이용할 수 있습니다.' : forced ? '지금은 처음 비밀번호(00000000)를 쓰고 계십니다.<br>본인만 아는 비밀번호로 바꿔 주세요.' : (D.me.row ? '지금 비밀번호를 확인한 뒤 새 비밀번호로 바꿉니다.' : '관리자 로그인(휴대폰 칸 비우고 입력)에 쓰는 비밀번호를 바꿉니다.<br>바꾼 뒤에는 새 비밀번호로만 관리자 로그인이 됩니다.')) + '</p>'
       + '<input class="m-inp" id="pc-old" type="password" autocomplete="current-password" placeholder="지금 비밀번호' + (forced === 'temp' ? ' (임시 비밀번호)' : forced ? ' (처음 비밀번호)' : '') + '">'
-      + '<input class="m-inp" id="pc-new" type="password" autocomplete="new-password" maxlength="20" placeholder="새 비밀번호 (영문+숫자+특수문자 6~20자)">'
+      + '<input class="m-inp" id="pc-new" type="password" autocomplete="new-password" maxlength="20" placeholder="새 비밀번호 (6~20자)">'
       + '<input class="m-inp" id="pc-new2" type="password" autocomplete="new-password" maxlength="20" placeholder="새 비밀번호 확인">'
-      + '<ul class="pc-rule"><li id="pc-r1">6~20자</li><li id="pc-r2">영문 포함</li><li id="pc-r3">숫자 포함</li><li id="pc-r4">특수문자 포함</li></ul>'
-      + '<p class="pc-sp">쓸 수 있는 특수문자: <b>~ ! @ * #</b></p>'
+      + '<ul class="pc-rule"><li id="pc-r1">6~20자</li><li id="pc-r2">한글·띄어쓰기 없음</li></ul>'
+      + '<p class="pc-sp">영문·숫자·특수문자 아무거나 쓸 수 있습니다</p>'
       + '<div class="msg" id="pc-msg" role="alert"></div>'
       + '<button type="button" class="btn" id="pc-go" style="width:100%">비밀번호 바꾸기</button>'
       + (forced === 'temp' ? '' : '<button type="button" class="btn line" id="pc-x" style="width:100%;margin-top:8px">' + (forced ? '나중에 바꾸기' : '취소') + '</button>') + '</div>';
-    const nw = $('#pc-new'), chk = () => { const v = nw.value; [['pc-r1', v.length >= 6 && v.length <= 20 && /^[A-Za-z\d~!@*#]*$/.test(v)], ['pc-r2', /[A-Za-z]/.test(v)], ['pc-r3', /\d/.test(v)], ['pc-r4', /[~!@*#]/.test(v)]].forEach(x => $('#' + x[0]).classList.toggle('ok', x[1])); };
+    const nw = $('#pc-new'), chk = () => { const v = nw.value; [['pc-r1', v.length >= 6 && v.length <= 20], ['pc-r2', v.length > 0 && /^[\x21-\x7E]*$/.test(v)]].forEach(x => $('#' + x[0]).classList.toggle('ok', x[1])); };
     nw.addEventListener('input', chk);
     { const px = $('#pc-x'); if (px) px.addEventListener('click', () => { pwMode = false; render(); }); }
     const go = () => {
