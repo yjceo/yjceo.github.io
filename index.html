@@ -593,7 +593,8 @@ body.app #yceo-mo{top:0!important}
 #yceo .y-co span{color:var(--muted);font-size:15px}
 #yceo .y-co small{margin-top:auto;padding-top:10px;font-size:14px;color:var(--muted)}
 @media (max-width:860px){#yceo .y-co{flex-basis:calc((100% - 16px) / 2)}}
-@media (max-width:560px){#yceo .y-co{flex-basis:78%}}
+@media (max-width:860px){#yceo .y-co{padding:16px 14px 14px;min-height:118px;gap:3px}#yceo .y-co i{width:30px;height:30px;font-size:14px;margin-bottom:6px}#yceo .y-co b{font-size:16px}#yceo .y-co span{font-size:13px}#yceo .y-co em{font-size:12px}#yceo .y-co small{font-size:12px;padding-top:6px}}
+@media (max-width:560px){#yceo .y-co{flex-basis:calc((100% - 12px) / 2)}#yceo .y-cos-track{gap:12px}}
 #yceo .y-cos-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:-24px 0 28px}
 #yceo .y-cos-tabs button{border:1px solid var(--line)!important;background:transparent!important;color:var(--fg)!important;border-radius:999px!important;padding:7px 15px!important;font-family:inherit!important;font-weight:500!important;font-size:15px!important;line-height:1.4!important;cursor:pointer;transition:background-color .2s,color .2s,border-color .2s}
 #yceo .y-cos-tabs button span{color:var(--muted);font-size:13px;margin-left:2px}
@@ -2257,12 +2258,12 @@ var DEFAULT_PW = '00000000', PW_RULE = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[~!@*#])[A-Z
       }, { threshold: 0.25 });
       io.observe(sec);
     }
-    function perView(){ var w = window.innerWidth; return w <= 560 ? 1 : w <= 860 ? 2 : 4; }
+    function perView(){ var w = window.innerWidth; return w <= 860 ? 2 : 4; }
     function render(){
       var list = cur ? all.filter(function(o){ return (o.ind || '기타') === cur; }) : all;
       var html = list.map(card).join('');
       track.style.transition = 'none'; track.style.transform = 'translateX(0)'; moving = false;
-      sliding = list.length > perView();
+      sliding = list.length > 1 && list.length >= perView();
       track.innerHTML = html;
       if (sliding) while (track.children.length < Math.max(10, perView() * 2 + 1)) track.insertAdjacentHTML('beforeend', html);
       [].forEach.call(tabs.children, function(t){ t.setAttribute('aria-selected', t.getAttribute('data-ind') === cur ? 'true' : 'false'); });
@@ -2294,8 +2295,9 @@ var DEFAULT_PW = '00000000', PW_RULE = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[~!@*#])[A-Z
       });
       render();
       setInterval(step, 3000);
-      sec.addEventListener('mouseenter', function(){ paused = true; });
-      sec.addEventListener('mouseleave', function(){ paused = false; });
+      /* 마우스를 올렸을 때만 잠깐 멈춤 (휴대폰 터치로는 멈추지 않음) */
+      sec.addEventListener('pointerenter', function(e){ if (e.pointerType === 'mouse') paused = true; });
+      sec.addEventListener('pointerleave', function(e){ if (e.pointerType === 'mouse') paused = false; });
       var rt; window.addEventListener('resize', function(){ clearTimeout(rt); rt = setTimeout(render, 200); });
     });
   })();
@@ -3480,7 +3482,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   function icons(m){
     const ok = can('roster') || m.mine;
     if (!ok) return '<span class="ro">본인만</span>';
-    return '<div class="ico">' + (can('roster') && !m.mine ? '<button type="button" title="신청서" aria-label="신청서 보기" data-app="' + m.row + '">📝<small>신청서</small></button>' : '<button type="button" title="내 입회신청서 (보기·수정)" aria-label="내 입회신청서" data-myapp="1">📝<small>신청서</small></button>')
+    return '<div class="ico">' + (can('roster') && !m.mine ? '<button type="button" title="신청서" aria-label="신청서 보기" data-app="' + m.row + '">📝<small>신청서</small></button>' : '<button type="button" title="내 입회신청서 (보기·수정)" aria-label="내 입회신청서" data-myapp="' + m.row + '">📝<small>신청서</small></button>')
       + ['biz','fac','card'].map(k => m[k]
           ? '<button type="button" title="' + KIND[k][1] + ' 보기 (파일을 끌어다 놓으면 교체)" aria-label="' + KIND[k][1] + ' 보기" data-file="' + k + '" data-row="' + m.row + '" data-drop="' + k + '" class="has">' + KIND[k][0] + '<small>' + ({biz:'사업자',fac:'공장',card:'명함'})[k] + ' ✓</small></button>'
           : '<button type="button" class="up" title="' + KIND[k][1] + ' 등록 (누르거나 파일을 끌어다 놓으세요)" aria-label="' + KIND[k][1] + ' 등록" data-up="' + k + '" data-row="' + m.row + '" data-drop="' + k + '">' + KIND[k][0] + '<small>' + ({biz:'사업자',fac:'공장',card:'명함'})[k] + '<em>미제출</em></small><i>+</i></button>').join('')
@@ -3906,7 +3908,10 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     if (d.xpost) return showPost((D.execPosts || []).find(p => p.id === d.xpost), true);
     if (d.card) return showCard(findMem(d.card));
     if (d.app) return showApp(findApp(d.app) || findMem(d.app), false);
-    if (d.myapp) return D.myApp ? showApp(D.myApp, false) : flash('입회신청서를 불러오지 못했습니다. 새로고침 후 다시 열어 주세요.');
+    if (d.myapp) { /* 관리 권한이 있는 회원은 서버가 '내 신청서' 대신 전체 신청 목록을 보내므로 그 목록에서 본인 것을 찾습니다 */
+      const mo = D.myApp || findApp(d.myapp); if (mo) return showApp(mo, false);
+      const r0 = d.myapp; flash('입회신청서를 불러오는 중입니다…');
+      return load(true).then(() => { const m2 = D && (D.myApp || findApp(r0)); if (m2) showApp(m2, false); else flash('입회신청서를 불러오지 못했습니다. 사무국에 문의해 주세요.'); }); }
     if (d.up) return showUp(findMem(d.row), d.up);
     if (d.file) { const o = findMem(d.row) || findApp(d.row); return d.file === 'card' && !adm() && !((can('apply') || can('roster')) && !findMem(d.row)) ? showCard(o) : showFile(o, d.file); }
     if (d.list) { const p = d.list.split('|'), k = p[0]; const title = k[0] === 'm' ? (+k.slice(7)) + '월 정기모임' : ((k[0] === 'g' ? D.golf : D.civic) || []).filter(x => x.id === k.slice(2)).map(x => x.title)[0] || '행사'; return showList(k, p[1], title); }
