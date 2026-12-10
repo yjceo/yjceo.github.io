@@ -2801,7 +2801,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       case 'update': { const o = DB.apps.find(x => x.row === b.row); Object.assign(o, b.fields); return ok(); }
       case 'setMember': { const o = DB.apps.find(x => x.row === b.row); if (b.golf !== undefined) o.golf = b.golf ? 'Y' : ''; if (b.perm !== undefined) o.perm = b.perm; if (b.title !== undefined) o.title = b.title; if (b.pw) o.pw = b.pw; return ok(); }
       case 'dues': { const o = DB.dues.find(x => x.id === b.year + '_' + b.row) || {}; up('dues', { year:b.year, row:b.row, paid:Number(b.paid) || 0, date:b.date, note: b.note !== undefined ? b.note : (o.note || '') }, b.year + '_' + b.row); return ok(); }
-      case 'pwReset': { const o = DB.apps.find(x => x.row === b.row); o.pw = ''; return ok({ pw:DEFAULT_PW }); }
+      case 'pwReset': { const o = DB.apps.find(x => x.row === b.row); o.pw = ''; return ok({ pw:'demo2468' }); }
       case 'invSet': { DB.inv = DB.inv || []; const k = b.year + '_' + b.row, o = Object.assign({ year:b.year, row:b.row }, DB.inv.find(x => x.id === k) || {}); const td = new Date().toISOString().slice(0,10); if (b.req !== undefined) { o.req = !!b.req; o.reqAt = o.req ? (o.reqAt || td) : ''; } ['h1','h2'].forEach(h => { if (b[h] !== undefined) o[h] = b[h] ? (b.date || o[h] || td) : ''; }); up('inv', o, k); return ok(); }
       case 'sponAdd': DB.sponsors = DB.sponsors || []; up('sponsors', Object.assign({ createdAt:now }, b.item), id()); return ok();
       case 'sponDel': DB.sponsors = (DB.sponsors || []).filter(x => x.id !== b.id); return ok();
@@ -3163,21 +3163,21 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     const z = mv.querySelector('.dz');
     wireDrop(z, z.querySelector('input'), f => { z.innerHTML = '<div class="loading">올리는 중…</div>'; doUp(o, k, f, null).then(ok => { if (!ok && !mv.hidden) showUp(o, k); }); });
   }
-  /* 관리자: 회원 비밀번호 초기화 (처음 비밀번호 00000000 으로) */
+  /* 관리자: 회원 비밀번호 초기화 (회원마다 다른 임시 비밀번호 자동 발급 · 2026-12-10) */
   function showPw(m){
     if (!m) return;
     openV(top('🔑 비밀번호 초기화', esc(m.name) + ' · ' + esc(m.company))
-      + '<div class="pwbox"><dl><dt>아이디 (휴대폰)</dt><dd><b>' + esc(m.phone || '-') + '</b></dd><dt>초기화 비밀번호</dt><dd><b class="pw-big">' + DEFAULT_PW + '</b></dd></dl>'
-      + '<p class="hint">초기화하면 지금 비밀번호는 더 이상 쓸 수 없습니다. 회원이 처음 비밀번호로 로그인하면 새 비밀번호(영문+숫자+특수문자 6~20자)를 정하는 화면이 나옵니다.</p>'
+      + '<div class="pwbox"><dl><dt>아이디 (휴대폰)</dt><dd><b>' + esc(m.phone || '-') + '</b></dd><dt>임시 비밀번호</dt><dd><b class="pw-big">초기화하면 자동으로 만들어집니다</b></dd></dl>'
+      + '<p class="hint">초기화하면 지금 비밀번호는 더 이상 쓸 수 없습니다. 회원마다 다른 임시 비밀번호가 만들어지고, 회원이 임시 비밀번호로 로그인하면 새 비밀번호(영문+숫자+특수문자 6~20자)를 정해야 회원 화면을 이용할 수 있습니다.</p>'
       + '<div class="foot"><span class="note"></span><button type="button" class="btn line" data-x>취소</button><button type="button" class="btn" id="pw-save">초기화</button></div></div>');
     mv.querySelector('#pw-save').addEventListener('click', function(){
       const b = this; b.disabled = true; note('초기화하는 중…');
       call({ action:'pwReset', row:m.row }).then(r => {
         b.disabled = false;
         if (!r.ok) return note(r.error || '초기화하지 못했습니다.');
-        mv.querySelector('.pwbox').innerHTML = '<div class="pw-done"><b>초기화했습니다.</b><p>' + esc(m.name) + ' 님에게 아래 내용을 알려 주세요.</p><div class="pw-card">아이디: <b>' + esc(m.phone) + '</b><br>비밀번호: <b>' + DEFAULT_PW + '</b><br><small>로그인 후 새 비밀번호로 바꿔 주세요.</small></div>'
+        mv.querySelector('.pwbox').innerHTML = '<div class="pw-done"><b>초기화했습니다.</b><p>' + esc(m.name) + ' 님에게 아래 내용을 알려 주세요.</p><div class="pw-card">아이디: <b>' + esc(m.phone) + '</b><br>임시 비밀번호: <b class="pw-big">' + esc(r.pw || '') + '</b><br><small>로그인하면 새 비밀번호를 정하는 화면이 바로 나옵니다.</small></div>'
           + '<div class="foot"><button type="button" class="btn line sm" id="pw-copy">문자용 문구 복사</button><button type="button" class="btn" data-x>닫기</button></div></div>';
-        mv.querySelector('#pw-copy').addEventListener('click', function(){ const t = '[여주시기업인협의회] 회원 전용 페이지 로그인 안내\n홈페이지: https://yjceo.imweb.me\n아이디: ' + m.phone + '\n처음 비밀번호: ' + DEFAULT_PW + '\n로그인하면 새 비밀번호(영문+숫자+특수문자 6~20자)를 정하는 화면이 나옵니다.'; const done = () => { this.textContent = '복사했습니다'; }; if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, done); else done(); });
+        mv.querySelector('#pw-copy').addEventListener('click', function(){ const t = '[여주시기업인협의회] 회원 전용 페이지 로그인 안내\n홈페이지: https://yjceo.imweb.me\n아이디: ' + m.phone + '\n임시 비밀번호: ' + (r.pw || '') + '\n로그인하면 새 비밀번호(영문+숫자+특수문자 6~20자)를 정하는 화면이 나옵니다.'; const done = () => { this.textContent = '복사했습니다'; }; if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, done); else done(); });
       });
     });
   }
@@ -3429,18 +3429,18 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     $('#m-who').innerHTML = '<span class="chip role">' + (D.me.row ? '회원' : '관리자') + '</span> <span>' + esc(D.me.name || '') + ' 님</span> <button type="button" class="btn ghost" id="m-out">로그아웃</button>';
     $('#m-out').addEventListener('click', () => logout());
     $('#m-main').innerHTML = '<div class="gate pwc"><h2>' + (D.me.row ? '' : '관리자 ') + '비밀번호 변경</h2>'
-      + '<p>' + (forced ? '지금은 처음 비밀번호(00000000)를 쓰고 계십니다.<br>본인만 아는 비밀번호로 바꿔 주세요.' : (D.me.row ? '지금 비밀번호를 확인한 뒤 새 비밀번호로 바꿉니다.' : '관리자 로그인(휴대폰 칸 비우고 입력)에 쓰는 비밀번호를 바꿉니다.<br>바꾼 뒤에는 새 비밀번호로만 관리자 로그인이 됩니다.')) + '</p>'
-      + '<input class="m-inp" id="pc-old" type="password" autocomplete="current-password" placeholder="지금 비밀번호' + (forced ? ' (처음 비밀번호)' : '') + '">'
+      + '<p>' + (forced === 'temp' ? '관리자가 발급한 <b>임시 비밀번호</b>로 로그인하셨습니다.<br>새 비밀번호를 정해야 회원 화면을 이용할 수 있습니다.' : forced ? '지금은 처음 비밀번호(00000000)를 쓰고 계십니다.<br>본인만 아는 비밀번호로 바꿔 주세요.' : (D.me.row ? '지금 비밀번호를 확인한 뒤 새 비밀번호로 바꿉니다.' : '관리자 로그인(휴대폰 칸 비우고 입력)에 쓰는 비밀번호를 바꿉니다.<br>바꾼 뒤에는 새 비밀번호로만 관리자 로그인이 됩니다.')) + '</p>'
+      + '<input class="m-inp" id="pc-old" type="password" autocomplete="current-password" placeholder="지금 비밀번호' + (forced === 'temp' ? ' (임시 비밀번호)' : forced ? ' (처음 비밀번호)' : '') + '">'
       + '<input class="m-inp" id="pc-new" type="password" autocomplete="new-password" maxlength="20" placeholder="새 비밀번호 (영문+숫자+특수문자 6~20자)">'
       + '<input class="m-inp" id="pc-new2" type="password" autocomplete="new-password" maxlength="20" placeholder="새 비밀번호 확인">'
       + '<ul class="pc-rule"><li id="pc-r1">6~20자</li><li id="pc-r2">영문 포함</li><li id="pc-r3">숫자 포함</li><li id="pc-r4">특수문자 포함</li></ul>'
       + '<p class="pc-sp">쓸 수 있는 특수문자: <b>~ ! @ * #</b></p>'
       + '<div class="msg" id="pc-msg" role="alert"></div>'
       + '<button type="button" class="btn" id="pc-go" style="width:100%">비밀번호 바꾸기</button>'
-      + '<button type="button" class="btn line" id="pc-x" style="width:100%;margin-top:8px">' + (forced ? '나중에 바꾸기' : '취소') + '</button></div>';
+      + (forced === 'temp' ? '' : '<button type="button" class="btn line" id="pc-x" style="width:100%;margin-top:8px">' + (forced ? '나중에 바꾸기' : '취소') + '</button>') + '</div>';
     const nw = $('#pc-new'), chk = () => { const v = nw.value; [['pc-r1', v.length >= 6 && v.length <= 20 && /^[A-Za-z\d~!@*#]*$/.test(v)], ['pc-r2', /[A-Za-z]/.test(v)], ['pc-r3', /\d/.test(v)], ['pc-r4', /[~!@*#]/.test(v)]].forEach(x => $('#' + x[0]).classList.toggle('ok', x[1])); };
     nw.addEventListener('input', chk);
-    $('#pc-x').addEventListener('click', () => { pwMode = false; render(); });
+    { const px = $('#pc-x'); if (px) px.addEventListener('click', () => { pwMode = false; render(); }); }
     const go = () => {
       const o = $('#pc-old').value, n = nw.value, n2 = $('#pc-new2').value, m = $('#pc-msg');
       if (!o) { m.textContent = '지금 비밀번호를 입력하세요.'; return; }
@@ -3450,7 +3450,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       call({ action:'myPw', old:o, pw:n }).then(r => {
         b.disabled = false; m.style.color = '';
         if (!r.ok) { m.textContent = r.error || '바꾸지 못했습니다.'; return; }
-        D.me.mustChange = false; pwMode = false; render(); flash((D.me.row ? '' : '관리자 ') + '비밀번호를 바꿨습니다. 다음 로그인부터 새 비밀번호를 쓰세요.');
+        D.me.mustChange = false; D.me.tempPw = false; pwMode = false; render(); flash((D.me.row ? '' : '관리자 ') + '비밀번호를 바꿨습니다. 다음 로그인부터 새 비밀번호를 쓰세요.');
       });
     };
     $('#pc-go').addEventListener('click', go);
@@ -3490,6 +3490,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   function render(){
     if (!tok) { root.classList.remove('on-hub'); return gate(); }
     if (!D) return load();
+    if (D.me && D.me.row && D.me.tempPw) { root.classList.remove('on-hub'); return pwChange('temp'); }   /* 임시 비밀번호: 새 비밀번호를 정해야 이용 가능 */
     if (D.me && pwMode) { root.classList.remove('on-hub'); return pwChange(!!D.me.mustChange); }
     if (area === 'golf' && !canGolf()) { area = ''; ss.set('yceo_area', null); }
     if (!area) return hub();
