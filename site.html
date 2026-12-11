@@ -1781,9 +1781,9 @@ var DEFAULT_PW = '00000000', PW_RULE = /^[\x21-\x7E]{6,20}$/, PW_MSG = '비밀�
     var st = document.createElement('style');
     st.textContent = '#yceo .y-apply-top{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}'
       + '#yceo .y-apply-top .y-join-bubble{margin:0 0 0 auto}'
-      + '#yceo .y-rules-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line,#d9e1de);background:#fff;color:var(--fg,#162120);border-radius:8px;padding:8px 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;line-height:1.3;white-space:nowrap}'
-      + '#yceo .y-rules-btn:hover{border-color:#2f8a4a;color:#2f8a4a}'
-      + '#yceo .y-rules-btn i{font-style:normal;color:#2f8a4a}'
+      + '#yceo .y-rules-btn{display:inline-flex;align-items:center;gap:7px;border:2px solid #2f8a4a;background:#e4f1e7;color:#1d6436;border-radius:999px;padding:9px 18px;font:inherit;font-size:15px;font-weight:800;cursor:pointer;line-height:1.3;white-space:nowrap;box-shadow:0 3px 10px rgba(47,138,74,.18);transition:background .15s,color .15s,transform .15s}'
+      + '#yceo .y-rules-btn:hover{background:#2f8a4a;color:#fff;transform:translateY(-1px)}#yceo .y-rules-btn i{font-size:17px}'
+      + '#yceo .y-rules-btn i{font-style:normal}'
       + '#yceo-pop.doc.rules .pp-box{max-width:720px;position:relative;padding-top:0}'
       + '#yceo-pop.rules .rl-head{position:sticky;top:0;background:#fff;z-index:2;padding-top:20px;border-bottom:1px solid var(--line)}'
       + '#yceo-pop.rules .pp-top{margin:0 0 6px;align-items:flex-start}'
@@ -1799,7 +1799,7 @@ var DEFAULT_PW = '00000000', PW_RULE = /^[\x21-\x7E]{6,20}$/, PW_MSG = '비밀�
       + '#yceo-pop.rules .pp-doc p.l2{padding-left:2.6em;text-indent:-1.3em}'
       + '#yceo-pop.rules .pp-doc p.l3{padding-left:3.9em;text-indent:-1.3em}'
       + '#yceo-pop.rules .pp-foot{position:sticky;bottom:-24px;background:#fff;padding:12px 0 4px;margin-top:16px;border-top:1px solid var(--line)}'
-      + '@media (max-width:560px){#yceo .y-rules-btn{font-size:13px;padding:7px 11px}#yceo-pop.rules .pp-box{padding:0 16px 16px}#yceo-pop.rules .rl-head{position:static;padding-top:16px}#yceo-pop.rules .rl-nav button{font-size:12px;padding:3px 9px}#yceo-pop.rules .pp-foot{bottom:-16px}#yceo .y-qual dl.y-acct{grid-template-columns:1fr;gap:4px}#yceo .y-qual dl.y-acct dd{white-space:nowrap}}';
+      + '@media (max-width:560px){#yceo .y-rules-btn{font-size:14px;padding:8px 14px}#yceo-pop.rules .pp-box{padding:0 16px 16px}#yceo-pop.rules .rl-head{position:static;padding-top:16px}#yceo-pop.rules .rl-nav button{font-size:12px;padding:3px 9px}#yceo-pop.rules .pp-foot{bottom:-16px}#yceo .y-qual dl.y-acct{grid-template-columns:1fr;gap:4px}#yceo .y-qual dl.y-acct dd{white-space:nowrap}}';
     document.head.appendChild(st);
     var esc = function(s){ return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
     function rulesHtml(){
@@ -3985,8 +3985,9 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
           + '<div class="gm-co">' + esc(m.company) + '</div>' + tel(m.phone) + '</div>').join('') + '</div>'
         : empty('아직 골프회원이 없습니다'));
   }
+  const appRank = o => o.status === '접수' ? 0 : o.status === '이전회원' ? 2 : 1;
   function vApply(){
-    const list = (D.apps || []).filter(o => !appF || o.status === appF).sort((a,b) => (a.status === '이전회원') - (b.status === '이전회원') || String(a.name || '').localeCompare(String(b.name || ''), 'ko'));   /* 2026-12-11 회원명 가나다순, 이전회원은 아래 */
+    const list = (D.apps || []).filter(o => !appF || o.status === appF).sort((a,b) => appRank(a) - appRank(b) || String(a.name || '').localeCompare(String(b.name || ''), 'ko'));   /* 2026-12-11 접수(대기) 맨 위 → 정회원·반려 회원명 가나다순 → 이전회원 맨 아래 */
     const pend = (D.apps || []).filter(o => o.status === '접수').length;
     return bar('입회신청 관리', '서류의 📝 아이콘으로 신청서를 확인한 뒤, 상태 칸의 [승인] 버튼을 누르면 정회원이 되어 회원명부에 자동 등록됩니다. 대기 ' + pend + '건' + (quitN() ? ' · 탈퇴 신청 ' + quitN() + '건 (회원명부에서 회원 이름을 눌러 처리)' : ''),
         '<select class="m-inp" id="app-f" style="flex:0 1 170px"><option value="">전체</option><option value="접수"' + (appF === '접수' ? ' selected' : '') + '>접수 (대기)</option><option value="정회원"' + (appF === '정회원' ? ' selected' : '') + '>정회원</option><option value="반려"' + (appF === '반려' ? ' selected' : '') + '>반려</option><option value="이전회원"' + (appF === '이전회원' ? ' selected' : '') + '>이전 회원 (탈퇴)</option></select>')
