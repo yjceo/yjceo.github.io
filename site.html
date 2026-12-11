@@ -456,9 +456,15 @@
 #yceo-m .post:hover{border-color:#2f8a4a!important}
 #yceo-m .post .pm{font-size:14px;color:var(--muted)}
 #yceo-m .plist{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
-#yceo-m .plist .ph,#yceo-m .plist .pr{display:grid;grid-template-columns:112px 92px minmax(0,1fr) 52px;gap:14px;align-items:center;padding:13px 18px!important}
+#yceo-m .plist .ph,#yceo-m .plist .pr{display:grid;grid-template-columns:112px 92px minmax(0,1fr) 56px 52px;gap:14px;align-items:center;padding:13px 18px!important}
 #yceo-m .plist .ph{background:#eef3f0;font-size:14px;font-weight:700;color:#4b5550;border-bottom:1px solid var(--line)}
 #yceo-m .plist .c,#yceo-m .plist .pf{text-align:center}
+#yceo-m .plist .pv{text-align:center;font-size:14px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}#yceo-m .plist .pv i{display:none;font-style:normal}#yceo-m .plist .pv em{font-style:normal}
+#yceo-m .plist .pt .cc{margin-left:5px;font-size:14px;font-weight:700;color:#e07b0c;vertical-align:middle}
+#yceo-mv .cmts{margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}#yceo-mv .cmts h4{margin:0 0 6px;font-size:16px}#yceo-mv .cmts h4 span{color:#e07b0c}
+#yceo-mv .cmt{padding:10px 0;border-bottom:1px solid #edf1ee}#yceo-mv .cm-h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}#yceo-mv .cm-h b{font-size:15px}#yceo-mv .cm-co,#yceo-mv .cm-dt{font-size:13px;color:var(--muted)}
+#yceo-mv .cm-del{margin-left:auto;border:0;background:none;color:#b42318;font-size:13px;cursor:pointer;padding:2px 4px}#yceo-mv .cmt p{margin:4px 0 0;white-space:pre-wrap;font-size:15.5px;line-height:1.6;word-break:break-word}
+#yceo-mv .cmt-none{margin:4px 0;color:var(--muted);font-size:14px}#yceo-mv .cmt-new{display:flex;gap:8px;align-items:flex-end;margin-top:10px}#yceo-mv .cmt-new textarea{flex:1;min-height:48px;resize:vertical;margin:0}#yceo-mv .cmt-new .btn{flex:0 0 auto}
 #yceo-m .plist .pr{width:100%;margin:0!important;background:#fff!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;text-align:left;cursor:pointer;color:#162120!important;font-size:16px!important;box-shadow:none!important}
 #yceo-m .plist .pr:last-child{border-bottom:0!important}
 #yceo-m .plist .pr:hover{background:#f5f9f6!important}
@@ -468,7 +474,7 @@
 #yceo-m .plist .pt b{font-size:16.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:inline-block;max-width:calc(100% - 50px);vertical-align:middle}
 #yceo-m .plist .pt small{display:block;margin-top:3px;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #yceo-m .plist .pf{font-size:14px;color:var(--muted);white-space:nowrap}
-@media (max-width:640px){#yceo-m .plist .ph{display:none}#yceo-m .plist .pr{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"d a f" "t t t";gap:4px 10px;padding:12px 14px!important}#yceo-m .plist .pd{grid-area:d}#yceo-m .plist .pa{grid-area:a}#yceo-m .plist .pf{grid-area:f}#yceo-m .plist .pt{grid-area:t}#yceo-m .plist .pt b{white-space:normal;display:inline;max-width:none}}
+@media (max-width:640px){#yceo-m .plist .ph{display:none}#yceo-m .plist .pr{grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"d a v f" "t t t t";gap:4px 10px;padding:12px 14px!important}#yceo-m .plist .pd{grid-area:d}#yceo-m .plist .pa{grid-area:a}#yceo-m .plist .pf{grid-area:f}#yceo-m .plist .pv{grid-area:v}#yceo-m .plist .pv i{display:inline}#yceo-m .plist .pt{grid-area:t}#yceo-m .plist .pt b{white-space:normal;display:inline;max-width:none}}
 #yceo-mv .post-body{white-space:pre-wrap;font-size:17px;margin:4px 0 16px}#yceo-mv .post-body a.post-link{color:#1b6fd1;text-decoration:underline;word-break:break-all}
 #yceo-mv .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
 #yceo-mv .gimg img{width:100%;border-radius:8px;border:1px solid var(--line)}
@@ -1763,6 +1769,83 @@ var DEFAULT_PW = '00000000', PW_RULE = /^[\x21-\x7E]{6,20}$/, PW_MSG = '비밀�
     ask.addEventListener('click', function(e){ e.preventDefault(); inqPop(); });
     ask.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inqPop(); } });
   }
+
+  /* ===== 정관 보기 (비회원도 열람 · 가입 안내 상자, 2026-12-11) =====
+     정관을 바꾸면 아래 RULES 글만 고치면 됨. 줄 맨 앞: # = 장, @ = 조, = = 항 */
+  (function(){
+    var RULES = "#제1장 총칙\n@제1조 (명칭)\n본 회는 여주시 기업인협의회(이하 본 회)라 한다. 영문으로 Yeoju City Executive Organization 이라 칭한다.\n@제2조 (목적)\n본 회는 회원 간의 친목과 협력을 통하여 회원의 권익을 증진하는 협의회의 역할과 여주시 기업인 대표기구로서 지역사회 발전에 기여함을 그 목적으로 하며 정치적으로 중립한다.\n@제3조 (사업)\n본회는 그 목적을 달성하기 위해 다음 각 호의 사업을 할 수 있다.\n1. 회원 상호간의 정보 교류 및 친목 활동 등에 대한 지원\n2. 지역 사회와의 원활한 교류 활동을 위한 행사 지원\n3. 여주시 진출 기업의 정착을 위한 상담 및 지원 활동\n4. 교육을 위한 교육사업 지원 및 활동\n5. 기업인의 의견 수렴 및 관계기관에 애로사항 건의\n6. 기타 본회의 목적을 달성하기 위하여 필요한 모든 사업\n@제4조 (소재지)\n본회의 소재지는 경기도 여주시에 둔다.\n#제2장 회원\n@제5조 (회원의 자격 및 가입)\n1. 본 회의 회원 구성은 아래와 같다.\n1] 제조 및 제조 관련 유사업체 기준(법인, 공장(창고)등록 보유)\n예) 제빵, 유통업체, 창고시설 활용사업 등\n2] 법인사업자 등록으로 4대보험 가입 5인이상 사업장 구성업체\n(단, 카드·보험·대출 관련업체 및 요식업, 소사장제 소속 운영 업장, 소상공인 대상 가입 업체는 제외한다.)\n3] 명예회원\n2. 회원의 자격\n1] 여주시에 설립한 법인과 대표처로 있는 사업장 구성업체\n2] 여주에 지사를 운영하는 업체(타지역에 공장, 법인운영업체)\n3] 명예회원 : 기업인협의회 활동에 적극적인 지원 및 도움을 줄 수 있는 단체 및 개인으로서 회비를 납부한 회원에게 회원 자격이 주어진다. (단, 의결권, 선거권, 피선거권은 없다.)\n3. 회원이 되고자 하는 자는 본회 사무국에서 정한 양식에 따른 회원가입 신청서를 제출하여야 한다.\n4. 운영위원회의에서 회원가입 신청자의 가입 여부에 대해 심의(2개월에 1회) 후 승인이 되면 정한 회비를 납부함으로 회원의 자격이 부여된다.\n@제6조 (회원의 권리 및 의무)\n1. 회원은 정해진 규정에 따라 의결권, 선거권 및 피선거권을 갖는다.\n2. 회원은 본 회에서 정한 회비 납부의 의무를 가지며 본회의 각종 회의에 참가할 의무를 가진다.\n3. 회원의 선거권은 회기 년도 7월 1일 이전에 회원가입 신청을 완료하고 회비를 납부한 사람에 한한다.\n4. 회원은 본회의 제반 사업 및 행사에 참여할 수 있으며 각종 혜택을 받을 수 있다.\n@제7조 (회원의 자격제한, 제명 및 탈퇴)\n1. 회비 미납기간(회비 납부일 기준)이 3개월 이상인 회원은 회원의 자격을 정지하며 6개월 이상인 회원은 운영위원회의 심의를 거쳐 제명 할 수 있다.\n2. 회원으로서 본 회의 명예를 실추시킨 회원은 운영위원회의 결의를 거쳐 제명할 수 있다.\n3. 회원은 회원의 사정상 사무국에 서면으로 탈회의사를 통지하여 탈퇴 할 수 있다. 탈퇴 시에 이미 납부한 회비는 반환하지 아니 한다.\n4. 제명된 회원과 탈퇴한 회원은 1년 내에 재 가입할 수 없으며 재가입하고자 할 시 운영위원회의 심의를 통과하여야 가입 할 수 있다.\n#제3장 회의\n@제8조 (회의)\n본회는 총회(정기총회와 임시총회), 운영위원회 회의를 둔다.\n@제9조 (총회)\n1. 본 회는 최고의결기관으로서 회원 전원의 모임인 총회를 둔다.\n2. 정기총회는 연 1회 12월 중에 소집함을 원칙으로 하며 회의 소집 15일 전에 전 회원사에 공고하여야 한다.\n3. 임시 총회는 필요에 의하여 운영위원회의 과반수 이상이나, 회원의 과반수 이상이 요구에 의하여 소집 할 수 있다.\n4. 총회는 회원사 중 과반수의 출석으로 개회하고 출석회원 과반수의 찬성으로 의결한다.\n5. 회원은 총회의 의결권을 대리하고자 할 때는 서면으로 위임장을 본 회에 제출하거나 또는 대리인을 통하여 의결권을 행사 할 수 있으나 대리인은 회원에 한 한다.\n@제10조 (총회의 사항)\n총회의 의결 및 보고 사항은 다음과 같다.\n1. 회기년도 업무 보고 및 회계 보고\n2. 감사 보고\n3. 사업계획 보고\n4. 예산 승인 및 결산 승인\n5. 임원 선출\n6. 정관 개정\n7. 기타 중요 사항의 심의승인\n@제11조 (임시총회)\n임시총회에서 제10조와 관련된 모든 사항을 다룰 수 있다.\n@제12조 (운영위원회)\n1. 본회는 중요 의결기관으로 운영위원회를 둔다.\n2. 운영위원회는 정기총회 및 임시총회에서 다룰 사안 중 세부 사항을 의결한다.\n3. 운영위원회는 회장이나 운영위원 과반수 이상이 요구할 때 회장이 소집한다.\n4. 운영위원회는 본회 회장, 부회장, 사무국장 및 고문(당연직, 위촉직 포함)으로 구성한다.\n5. 운영위원회 의결사항\n1) 총회에 제출할 의안 확정\n2) 회장의 제청에 의한 부회장 인준\n3) 사업 보고 및 승인\n4) 회원의 표창, 포상 및 징계에 관한 의결\n5) 사무국 편제 승인 및 운영에 관한 사항 의결\n6) 총회에서 위임한 사항\n7) 임원 선출 시 선거관리위원회의 임무\n8) 기타 본회 운영상의 중요한 사항 심의 결정\n9) 안건처리는 전체 운영위원회 의원 과반수 참석에 과반수 찬성으로 한다.\n#제4장 임원 및 조직구성\n@제13조 (임원 및 감사)\n1. 본 회는 다음의 임원을 둔다.\n회장: 1인 / 부회장: 2인 이내 / 사무국장: 1인\n2. 본 회는 2인 이내의 감사를 둔다.\n3. 고문은 당연직 고문과 위촉직 고문을 둔다.\n1) 당연직 고문 : 회원 자격을 유지한 본 회의 전임 회장은 당연직 고문이 된다.\n2) 위촉직 고문 : 회장은 본회 발전에 현격한 공로가 있는 회원 중에서 적합한 자를 위촉한다.\n4. 부회장은 회장이 추천하고 총회의 인준을 받는다.\n5. 사무국장은 회장이 임명하고 운영위원회의 인준을 받는다.\n@제14조 (임원의 자격 및 선출)\n=제1항 선거관리위원회 구성\n1. 임원의 선출을 위하여 운영위원회는 회기년도의 11월중 선거관리위원회 구성하고 선거관리위원장 및 선거관리위원 임명하되 그 기한은 11월을 넘을 수 없다.\n2. 선거관리위원은 본 회의 감사, 회원사 2인 이상으로 구성하되 위원장은 감사가 맡는다.\n3. 선거관리위원회는 임원선거일 15일 이전에 임원선거에 관하여 입후보 시일, 입후보자격, 선거일을 합당한 방법으로 공고하여야 하며 입후보자는 공고일로부터 선거에 관한 홍보를 할 수 있다.\n4. 선거관리위원회는 선거일에 회장 당선자를 선출하여 공포하는 시점에서 해산된 것으로 한다.\n=제2항 임원의 자격 및 선출\n2-1. 회장 입후보자의 자격\n회장의 입후보자에 대한 자격은 아래 각호의 어느 하나로 한다.\n1. 본 회에 입회 한 지 2년 이상 회원으로 활동한 사람.\n2. 본 회에 입회한 회원으로서 회원 1/3 이상의 추천을 받은 사람. (회원은 복수 추천 가능함)\n2-2. 회장의 선출\n1. 회장은 정기총회에서 선출 한다.\n2. 회장으로 입후보하고자 하는 사람은 회장입후보 신청서를 선거관리위원회에 지정일까지 제출 하여야 한다.\n3. 회장선출에 참여하는 회원은 회원자격의 결격사유가 없는 자로 선거권을 갖는다.\n4. 회장은 회원의 직접, 비밀투표로 선출되며 재적인원 과반수 이상의 참석과 참석인원 과반수이상의 찬성으로 선출된다.\n5. 회장 입후보자가 2인 이상의 복수이고 과반수 이상의 득표자가 없을 시 1, 2위 득표자로 재투표 하여 다수 득표자를 당선자로 한다.\n6. 회장의 입후보 등록이 없을 시는 운영위원회에서 다수결에 의해 선출한다.\n=제3항 회장의 유고\n1. 회장의 유고시 부회장이 연장자순으로 대행한다.\n2. 회장의 잔여 임기가 6개월 이상일때는 회장을 재 선출하고 재선출된 회장의 임기는 전임 회장의 잔여 임기로 한다.\n3. 회장의 잔여 임기가 6개월 미만일 때는 권한 대행이 회장의 임무를 맡는다.\n=제4항 부회장\n1. 회장은 회원중에서 부회장을 2인 이내 임명할 수 있다.\n2. 회장은 임명된 부회장을 운영위원회의 의결을 거쳐 총회에 보고하고 인준을 득하여야 한다.\n3. 회장은 부회장의 해임 시 이를 운영위원회의 의결을 거쳐야 하고 총회에 보고 하여야한다.\n4. 임원의 임기 도중 사정으로 결원이 발생할 경우 보선할 수 있다. 임원 보선은 본 항 4-2조에 의한다.\n=제5항 감사\n1. 감사의 선출\n1) 감사는 총회에서 직접, 비밀투표로 선출 한다.\n2) 감사로 선출될 사람은 회원의 자격을 갖추어야 하고 본인의 입후보 혹은 회원의 추천으로 한다.\n3) 감사의 선출은 재적인원 과반수의 참석과 참석인원 과반수의 찬성으로 선출 한다.\n2. 감사의 임무\n1) 감사는 매 분기별 본회의 회계, 업무 감사를 실시하여 정기총회에서 결과를 발표하여야 한다.\n2) 감사는 본 회의 모든 분야에 대해 독립적인 위치에 있으며 다음 각항을 감사한다.\n가) 회칙운영\n나) 회계 및 자금 사항\n다) 인사\n라) 기타 본회의 총회와 운영위원회가 결의하여 집행하는 본 회 업무의 제반 사항\n3. 감사는 차기 임원 선출시 선거관리위원회 위원장이 된다.\n@제15조 (임원의 직무)\n본 회의 임원의 직무는 다음과 같다.\n1. 회장은 본회를 대표하며 본회의 모든 회의에 의장이 된다.\n2. 부회장은 회장을 보좌하며 회장 유고 시 연장자 순으로 직무를 대행한다.\n3. 감사는 본 회의 회계와 업무에 대한 감사 기능을 수행하여 총회에 보고한다.\n4. 사무국장은 본 회의 재정을 관리하고 본 회에 의결된 사항을 집행하며 회장을 보좌한다.\n@제16조 (임원의 임기)\n1. 회장의 임기는 2년으로 하되 1회에 한하여 연임할 수 있다.\n2. 임원의 임기는 1년으로 하되 회기 년도 중에 임명된 임원은 회기 년도 말까지를 그 임기로 본다.\n3. 부회장의 임기는 임명된 날로부터 회장의 임기 만료일 까지로 하되, 회장의 유고시에는 제14조 제3항(회장의 유고)에 따른다.\n@제17조 (임원의 자격 정지)\n1. 본회 임원으로 선임된 자는 본인의 이력사항을 자술 기재하여 본회에 비치해야 한다.\n2. 본회 임원이 지역사회에 물의를 일으켜 본회의 위상에 부정적 영향을 초래하였거나, 혹은 해당임원에게 부여된 직무를 충실히 이행하지 못한다고 판단된 경우, 본 사항을 의결하여 사직을 권고한다. 만일 본인이 사직을 거부할 경우 운영위원회를 개최하여 위원의 과반수 출석과 출석위원의 과반수 이상의 찬성으로 징계를 결정하고 징계 사실을 회원사에 공고한다.\n3. 임원이 기재한 이력사항에 거짓이 확인되면 확인즉시 자격이 정지되고 본인이 사직해야 한다. 사직을 거부할 시 2항과 동일한 방법으로 징계한다.\n@제18조 (사무국)\n1. 본회는 사무를 처리하기 위하여 사무국을 둔다.\n2. 사무국은 사무국장 1인 및 기능별 부장을 둘 수 있다.\n3. 사무국장은 회장이 추천하고 운영위원회를 거쳐 인준을 받는다.\n4. 본 회는 사무국의 업무를 위해 필요한 부서와 직원을 둘 수 있다.\n5. 사무국 임직원의 임명 및 대우에 관한 사항은 운영위원회에서 정하기로 한다.\n6. 사무국장 및 직원은 본 회 설립 목적에 위배된 행위를 하였거나 본회 회칙에 위배된 행위나 기타 중대한 과실 등으로 인하여 문제를 일으킨 경우 운영위원회에서 주의, 시정, 권고, 해임할 수 있다.\n#제5장 상과 벌, 경조사\n@제19조 (표창, 포상 및 징계)\n1. 본회는 본회 및 지역사회에 특별한 공로가 있는 회원에게 표창, 포상할 수 있다.\n2. 징계\n본회를 비방하고 운영에 방해되는 행위를 하거나 문란하게 하는 회원에 대해서는 다음과 같은 징계를 결정할 수 있다.\n1) 경고\n2) 임직원 보직 해제 및 임명 제한\n3) 회원 제명\n@제20조 (경조사)\n회원 경조사는 직계가족(부, 모, 자녀)에 한하여 금일봉 20만원으로 정하고 각 회원사 2회 내로 지급함을 원칙으로 한다.\n#제6장 재정 및 재산\n@제21조 (재정 및 재산)\n1. 본 회의 회원은 회비를 납부할 의무가 있으며, 회원은 매년 본회 가입일을 기준하여 정해진 회비를 납부하여야 하며, 신규회원은 신규가입시 년회비를 납부하여야 한다.\n2. 본 회의 회비 금액은 총회에서 결정한다.\n3. 본 회 재정은 회비, 기부금(발전기금), 기타 사업 수익금으로 충당한다.\n4. 회비는 당해 회계연도 중에 납부하여야 하며, 납부하지 않을 경우 사무국에서는 이를 통지하고, 아무런 이유 없이 납부를 하지 않은 회원은 회원자격을 상실한다. [의결권, 선거권, 피선거권 상실]\n5. 본 회 재산은 본 회의 공유재산이며 운영위원회가 관리한다.\n@제22조 (공익 및 수익 사업)\n본회의 재정에 도움이 되는 공익사업 및 수익 사업은 당해 년도 임원진이 결정하여 추진할 수 있다.\n@제23조 (회계연도)\n본 회 회계연도는 1월 1일부터 12월 31일 까지로 한다.\n@제24조 (예산 및 결산)\n1. 본 회의 예산 및 결산은 총회에서 승인을 받는다.\n2. 예산 범위 내의 지출은 지출결의서의 결재 후 지출한다.\n3. 예산 외의 긴급 지출 및 추가 예산은 선 지출 후 운영위원회에서 승인을 득한다.\n@제25조 (해산 및 청산)\n본회가 해산 할 때는 총회를 개최하여 잔여 재산의 처분 방법, 보전 방법 등을 결의한다.\n#제7장 회칙\n@제26조 (회칙 및 운영세칙)\n1. 본 회 회칙의 개정은 운영위원회의 의결 및 회원 과반수의 발의에 의하여 총회에 상정하여 결의 한다.\n2. 본 회의 운영 세칙은 운영위원회의 의결에 의하여 총회에 상정하여 결의 한다.\n3. 본 회칙에 규정되어 있지 않는 사항은 일반 통상 관례에 따른다.\n#제8장 부칙\n1. 본회의 정관은 2016년 4월 24일 최초 입안 되었고, 2016년 9월 29일 총회를 통하여 결의 공포 되었음을 확인한다.\n2. 제1차 개정 : 2016년 9월 29일 (제7조 회원자격제한, 제명 및 탈퇴)\n3. 제2차 개정 : 2026년 2월 10일 (제5조 회원자격)";
+    var RULES_SUB = '2016년 9월 29일 총회 결의 · 2026년 2월 10일 제2차 개정';
+    var st = document.createElement('style');
+    st.textContent = '#yceo .y-apply-top{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}'
+      + '#yceo .y-apply-top .y-join-bubble{margin:0 0 0 auto}'
+      + '#yceo .y-rules-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line,#d9e1de);background:#fff;color:var(--fg,#162120);border-radius:8px;padding:8px 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;line-height:1.3;white-space:nowrap}'
+      + '#yceo .y-rules-btn:hover{border-color:#2f8a4a;color:#2f8a4a}'
+      + '#yceo .y-rules-btn i{font-style:normal;color:#2f8a4a}'
+      + '#yceo-pop.doc.rules .pp-box{max-width:720px;position:relative;padding-top:0}'
+      + '#yceo-pop.rules .rl-head{position:sticky;top:0;background:#fff;z-index:2;padding-top:20px;border-bottom:1px solid var(--line)}'
+      + '#yceo-pop.rules .pp-top{margin:0 0 6px;align-items:flex-start}'
+      + '#yceo-pop.rules .rl-sub{margin:0 0 4px;font-size:13px;color:var(--muted)}'
+      + '#yceo-pop.rules .rl-nav{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 12px}'
+      + '#yceo-pop.rules .rl-nav button{border:1px solid var(--line);background:#f4f6f5;border-radius:14px;padding:4px 11px;font:inherit;font-size:13px;cursor:pointer;color:var(--fg)}'
+      + '#yceo-pop.rules .rl-nav button:hover{background:#e4f1e7;border-color:#2f8a4a}'
+      + '#yceo-pop.rules .pp-doc h3.rl-ch{font-size:17px;margin:24px 0 4px;padding:6px 10px;background:#e4f1e7;border-radius:6px;color:#0e2a2c;}'
+      + '#yceo-pop.rules .pp-doc h4{font-size:15px;margin:14px 0 4px;color:#0e2a2c}'
+      + '#yceo-pop.rules .pp-doc h5{font-size:14px;margin:10px 0 2px;color:#2f8a4a}'
+      + '#yceo-pop.rules .pp-doc p{margin:2px 0;line-height:1.65}'
+      + '#yceo-pop.rules .pp-doc p.l1{padding-left:1.3em;text-indent:-1.3em}'
+      + '#yceo-pop.rules .pp-doc p.l2{padding-left:2.6em;text-indent:-1.3em}'
+      + '#yceo-pop.rules .pp-doc p.l3{padding-left:3.9em;text-indent:-1.3em}'
+      + '#yceo-pop.rules .pp-foot{position:sticky;bottom:-24px;background:#fff;padding:12px 0 4px;margin-top:16px;border-top:1px solid var(--line)}'
+      + '@media (max-width:560px){#yceo .y-rules-btn{font-size:13px;padding:7px 11px}#yceo-pop.rules .pp-box{padding:0 16px 16px}#yceo-pop.rules .rl-head{position:static;padding-top:16px}#yceo-pop.rules .rl-nav button{font-size:12px;padding:3px 9px}#yceo-pop.rules .pp-foot{bottom:-16px}#yceo .y-qual dl.y-acct{grid-template-columns:1fr;gap:4px}#yceo .y-qual dl.y-acct dd{white-space:nowrap}}';
+    document.head.appendChild(st);
+    var esc = function(s){ return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+    function rulesHtml(){
+      var nav = [], body = [], ch = 0;
+      RULES.split('\n').forEach(function(t){
+        t = t.trim(); if (!t) return;
+        var c = t.charAt(0);
+        if (c === '#') { ch++; var nm = t.slice(1); nav.push('<button type="button" data-ch="' + ch + '">' + esc(nm.split(' ')[0]) + ' ' + esc(nm.split(' ').slice(1).join(' ')) + '</button>'); body.push('<h3 class="rl-ch" id="rl-ch' + ch + '">' + esc(nm) + '</h3>'); }
+        else if (c === '@') body.push('<h4>' + esc(t.slice(1)) + '</h4>');
+        else if (c === '=') body.push('<h5>' + esc(t.slice(1)) + '</h5>');
+        else {
+          var k = /^\d+\.\s/.test(t) ? 'l1' : /^(\d+[\])]|예\)|\(단)/.test(t) ? 'l2' : /^[가-하]\)/.test(t) ? 'l3' : '';
+          body.push('<p' + (k ? ' class="' + k + '"' : '') + '>' + esc(t) + '</p>');
+        }
+      });
+      return { nav: nav.join(''), body: body.join('') };
+    }
+    function rulesPop(){
+      var old = document.getElementById('yceo-pop'); if (old) old.remove();
+      var h = rulesHtml(), p = document.createElement('div'); p.id = 'yceo-pop'; p.className = 'doc rules';
+      p.innerHTML = '<div class="pp-box" role="dialog" aria-modal="true" aria-labelledby="rl-h">'
+        + '<div class="rl-head"><div class="pp-top"><div><h3 id="rl-h">여주시기업인협의회 정관</h3><p class="rl-sub">' + RULES_SUB + '</p></div><button type="button" class="pp-x" data-close aria-label="닫기">×</button></div>'
+        + '<div class="rl-nav">' + h.nav + '</div></div>'
+        + '<div class="pp-doc">' + h.body + '</div>'
+        + '<div class="pp-foot"><button type="button" class="y-btn line" data-apply-go>입회신청서 작성하기</button><button type="button" class="y-btn" data-close>닫기</button></div></div>';
+      document.body.appendChild(p);
+      var box = p.querySelector('.pp-box');
+      var key = function(e){ if (e.key === 'Escape') close(); };
+      function close(){ p.remove(); window.removeEventListener('keydown', key); }
+      window.addEventListener('keydown', key);
+      p.addEventListener('click', function(e){
+        if (e.target === p || e.target.closest('[data-close]')) return close();
+        var n = e.target.closest('[data-ch]');
+        if (n) { var el = p.querySelector('#rl-ch' + n.getAttribute('data-ch')); if (el) { var hd = p.querySelector('.rl-head'), sticky = getComputedStyle(hd).position === 'sticky'; box.scrollTo({ top: el.offsetTop - (sticky ? hd.offsetHeight : 0) - 8, behavior: 'smooth' }); }; return; }
+        if (e.target.closest('[data-apply-go]')) { close(); var b = document.querySelector('#yceo [data-apply]'); if (b) b.click(); }
+      });
+      setTimeout(function(){ var x = p.querySelector('.pp-x'); if (x) x.focus(); }, 30);
+    }
+    window.yceoRulesPop = rulesPop;
+    var col = document.querySelector('#yceo .y-apply-l');
+    if (col && !col.querySelector('.y-rules-btn')) {
+      var top = document.createElement('div'); top.className = 'y-apply-top';
+      var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'y-rules-btn'; btn.innerHTML = '<i aria-hidden="true">📜</i>협의회 정관 보기';
+      btn.addEventListener('click', rulesPop);
+      var bub = col.querySelector('.y-join-bubble');
+      top.appendChild(btn); if (bub) top.appendChild(bub);
+      col.insertBefore(top, col.firstChild);
+    }
+  })();
 
   /* 유관기관 카드 */
   var P = [
@@ -3348,15 +3431,43 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     if (!url || /^(https?:\/\/|www\.)$/.test(url)) return u;
     return '<a class="post-link" href="' + (/^www\./.test(url) ? 'https://' : '') + url + '" target="_blank" rel="noopener">' + url + '</a>' + t;
   });
+  /* 2026-12-11 조회수·댓글: 글을 열면 서버에 조회 기록(같은 회원은 1번만), 글 아래 댓글 (본인 댓글·게시판 권한자 삭제) */
+  const viewedP = new Set();
+  const cmDt = t => { const d = new Date(+t), z = n => ('0' + n).slice(-2); return isNaN(d) ? '' : d.getFullYear() + '.' + z(d.getMonth() + 1) + '.' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); };
+  function cmtBox(p, A){
+    const meRow = D && D.me ? +D.me.row : -1, cm = p.cmts || [];
+    return '<div class="cmts" id="p-cmts"><h4>댓글 <span>' + cm.length + '</span></h4>'
+      + (cm.length ? cm.map(c => '<div class="cmt"><div class="cm-h"><b>' + esc(c.author) + '</b>' + (c.company ? '<span class="cm-co">' + esc(c.company) + '</span>' : '') + '<span class="cm-dt">' + cmDt(c.createdAt) + '</span>'
+          + (+c.row === meRow || A ? '<button type="button" class="cm-del" data-cdel="' + esc(c.id) + '">삭제</button>' : '') + '</div><p>' + linkify(esc(c.body)) + '</p></div>').join('') : '<p class="cmt-none">아직 댓글이 없습니다. 첫 댓글을 남겨 주세요.</p>')
+      + '<div class="cmt-new"><textarea class="ein" id="cm-b" rows="2" maxlength="1000" placeholder="댓글을 입력해 주세요"></textarea><button type="button" class="btn" id="cm-go">등록</button></div></div>';
+  }
+  function wirePost(p, ex){
+    const key = (ex ? 'x' : 'p') + p.id;
+    if (!viewedP.has(key)) { viewedP.add(key);
+      call({ action:'postView', ex:!!ex, id:p.id }).then(r => { if (!r || !r.ok || r.views == null) return; p.views = r.views; keepD();
+        const v = mv.querySelector('#p-vw'); if (v) v.textContent = r.views;
+        document.querySelectorAll('[data-' + (ex ? 'xpost' : 'post') + ']').forEach(b => { if (b.getAttribute('data-' + (ex ? 'xpost' : 'post')) === p.id) { const e = b.querySelector('.pv em'); if (e) e.textContent = r.views; } }); }); }
+    const again = (r, msg) => { const go = () => { flash(msg); const np = ((ex ? D.execPosts : D.posts) || []).find(x => x.id === p.id); if (!np) return closeV(); showPost(np, ex); const c = mv.querySelector('#p-cmts'); if (c) c.scrollIntoView({ block:'end' }); };
+      if (r.data && r.data.ok) { gotData(r); go(); } else load(true).then(go); };
+    const cg = mv.querySelector('#cm-go'), cb = mv.querySelector('#cm-b');
+    if (cg) cg.addEventListener('click', () => { const t = cb.value.trim(); if (!t) { cb.focus(); return note('댓글 내용을 입력해 주세요.'); }
+      cg.disabled = true; note('등록하는 중…');
+      call({ action:'cmtAdd', ex:!!ex, post:p.id, body:t, withData:1 }).then(r => { if (!r.ok) { cg.disabled = false; return note(r.error || '등록하지 못했습니다.'); } again(r, '댓글을 등록했습니다.'); }); });
+    $$('[data-cdel]', mv).forEach(b => b.addEventListener('click', () => {
+      if (!b.getAttribute('data-sure')) { b.setAttribute('data-sure', '1'); b.textContent = '정말 삭제'; return; }
+      b.disabled = true; call({ action:'cmtDel', id:b.getAttribute('data-cdel'), withData:1 }).then(r => { if (!r.ok) { b.disabled = false; return note(r.error || '삭제하지 못했습니다.'); } again(r, '댓글을 삭제했습니다.'); }); }));
+  }
   function showPost(p, ex){
     if (!p) return;
     const A = can(ex ? 'execBoard' : 'board'), FK = ex ? 'execpost' : 'post';
     const imgs = (p.files || []).filter(f => /^image\//.test(f.type)), oth = (p.files || []).filter(f => !/^image\//.test(f.type));
-    openV(top(esc(p.title), esc(p.author) + ' · ' + new Date(p.createdAt).toLocaleDateString('ko-KR'))
+    openV(top(esc(p.title), esc(p.author) + ' · ' + new Date(p.createdAt).toLocaleDateString('ko-KR') + ' · 조회 <span id="p-vw">' + (p.views || 0) + '</span>')
       + '<div class="post-body">' + linkify(esc(p.body)) + '</div>'
       + (imgs.length ? '<div class="gallery">' + imgs.map((f,i) => '<div class="gimg" id="pg' + i + '"></div>').join('') + '</div>' : '')
       + (oth.length ? '<div class="filelist">' + oth.map((f,i) => '<button type="button" class="doc" data-pf="' + i + '">📎 ' + esc(f.name) + '</button>').join('') + '</div>' : '')
+      + cmtBox(p, A)
       + '<div class="foot"><span class="note"></span>' + (A ? '<button type="button" class="btn line" data-pdel>삭제</button><button type="button" class="btn" data-pedit>수정</button>' : '') + '</div>');
+    wirePost(p, ex);
     imgs.forEach((f,i) => loadFile({ kind:FK, id:f.id }, mv.querySelector('#pg' + i)));
     $$('[data-pf]', mv).forEach(x => x.addEventListener('click', () => { const f = oth[+x.getAttribute('data-pf')]; openV(top('📎 ' + esc(f.name)) + '<div class="viewer" id="mv-view"></div>'); loadFile({ kind:FK, id:f.id }, mv.querySelector('#mv-view')); }));
     const del = mv.querySelector('[data-pdel]');
@@ -3551,11 +3662,11 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   const pDate = t => { const d = new Date(+t), z = n => ('0' + n).slice(-2); return isNaN(d) ? '' : d.getFullYear() + '.' + z(d.getMonth() + 1) + '.' + z(d.getDate()); };
   const pPrev = b => String(b || '').replace(/\s+/g, ' ').trim().slice(0, 120);
   function postRows(list, attr, kind){
-    return '<div class="plist"><div class="ph"><span>일자</span><span>작성자</span><span>제목</span><span class="c">첨부</span></div>'
-      + list.map(p => { const n = (p.files || []).length;
+    return '<div class="plist"><div class="ph"><span>일자</span><span>작성자</span><span>제목</span><span class="c">조회</span><span class="c">첨부</span></div>'
+      + list.map(p => { const n = (p.files || []).length, nc = (p.cmts || []).length;
         return '<button type="button" class="pr" data-' + attr + '="' + esc(p.id) + '"><span class="pd">' + pDate(p.createdAt) + '</span><span class="pa">' + esc(p.author) + '</span>'
-          + '<span class="pt"><b>' + esc(p.title) + '</b>' + (isNew(kind, p.createdAt) ? NEW : '') + '</span>'
-          + '<span class="pf">' + (n ? '📎 ' + n : '') + '</span></button>'; }).join('') + '</div>';
+          + '<span class="pt"><b>' + esc(p.title) + '</b>' + (nc ? '<span class="cc" title="댓글 ' + nc + '개">[' + nc + ']</span>' : '') + (isNew(kind, p.createdAt) ? NEW : '') + '</span>'
+          + '<span class="pv"><i>조회 </i><em>' + (p.views || 0) + '</em></span><span class="pf">' + (n ? '📎 ' + n : '') + '</span></button>'; }).join('') + '</div>';
   }
   function vBoard(){
     const list = (D.posts || []).slice().sort((a,b) => b.createdAt - a.createdAt).filter(p => !qBoard || (p.title + p.body + p.author).indexOf(qBoard) >= 0);
@@ -3904,7 +4015,8 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   const quitN = () => (D.members || []).filter(m => m.quit).length;
   function stCell(o){
     if (o.status === '접수') return '<span class="chip warn">대기</span> <button type="button" class="btn sm" data-ask="정회원" data-row="' + o.row + '">승인</button> <button type="button" class="btn line sm" data-ask="반려" data-row="' + o.row + '">반려</button>';
-    if (o.status === '정회원') return '<span class="chip ok">정회원</span><span class="sub">' + esc(o.doneAt) + ' 승인</span>' + (o.quit ? ' <span class="chip warn">탈퇴 신청</span><span class="sub">' + esc(qAt(o.quit)) + ' 신청</span>' : '');
+    if (o.status === '정회원') return '<span class="chip ok">정회원</span><span class="sub">' + esc(o.doneAt) + ' 승인</span>' + (o.quit ? ' <span class="chip warn">탈퇴 신청</span><span class="sub">' + esc(qAt(o.quit)) + ' 신청</span>' : '')
+      + (can('roster') ? ' <button type="button" class="btn line sm" data-quitask="' + o.row + '" style="color:#b42318;border-color:#f1b8b1">탈퇴 처리</button>' : '');
     if (o.status === '이전회원') return '<span class="chip former">이전 회원</span>' + (o.quitAt ? '<span class="sub">' + esc(o.quitAt) + ' 탈퇴</span>' : '') + (can('roster') ? ' <button type="button" class="btn line sm" data-rejoin="' + o.row + '">재가입 복구</button>' : '');
     return '<span class="chip bad">반려</span> <button type="button" class="btn line sm" data-ask="접수" data-row="' + o.row + '">되돌리기</button>';
   }
@@ -4027,6 +4139,9 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       cell.innerHTML = '<span class="ask">' + msg + '</span> <button type="button" class="btn sm" data-sure="' + d.ask + '" data-row="' + o.row + '">예</button> <button type="button" class="btn line sm" data-cancel="' + o.row + '">아니오</button>';
       return;
     }
+    if (d.quitask) { if (!can('roster')) return; const c = b.closest('[data-strow]'), o = findApp(d.quitask);
+      c.innerHTML = '<span class="ask">' + esc(o.name) + ' 님을 탈퇴 처리할까요? 로그인·회원명부에서 빠지고 회비·참석 기록은 남습니다.</span> <button type="button" class="btn sm" data-quitok="' + o.row + '" style="background:#b42318;border-color:#b42318">탈퇴 처리</button> <button type="button" class="btn line sm" data-cancel="' + o.row + '">아니오</button>'; return; }
+    if (d.quitok) { if (!can('roster')) return; return run(b, { action:'quit', row:+d.quitok }, '탈퇴 처리했습니다. 이전 회원으로 옮겨졌습니다.'); }
     if (d.rejoin) { if (!can('roster')) return; const c = b.closest('[data-strow]'), o = findApp(d.rejoin);
       c.innerHTML = '<span class="ask">' + esc(o.name) + ' 님을 다시 정회원으로 복구할까요?</span> <button type="button" class="btn sm" data-rejoinok="' + o.row + '">예</button> <button type="button" class="btn line sm" data-cancel="' + o.row + '">아니오</button>'; return; }
     if (d.rejoinok) { if (!can('roster')) return; return run(b, { action:'rejoin', row:+d.rejoinok }, '정회원으로 복구했습니다. 회원명부에 다시 올라갑니다.'); }
