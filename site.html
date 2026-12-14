@@ -3713,7 +3713,8 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   const invOf = row => (D.inv || []).find(d => d.id === duesYear + '_' + row) || {};
   const md = x => String(x || '').slice(5).replace('-', '/');
   /* 2차(잔액) 계산서 (2026-12-14): 1차 발급 뒤 회원이 다시 신청하면 신청일(reqAt)이 1차 발급일보다 늦어짐 → 잔액 신청 대기 */
-  const inv2 = iv => !!(iv && iv.h1 && !iv.h2 && iv.req && String(iv.reqAt || '') > String(iv.h1));
+  const INV2_FROM = '2026-12-14';   // 잔액 신청 기능 시작일 — 그 전 신청일은 1차 신청이므로 잔액 신청으로 보지 않음
+  const inv2 = iv => !!(iv && iv.h1 && !iv.h2 && iv.req && String(iv.reqAt || '') >= INV2_FROM && String(iv.reqAt || '') > String(iv.h1));
   function invCard(){
     const me = (D.members || []).find(m => m.mine); if (!me) return '';
     const iv = invOf(me.row), past = duesYear < new Date().getFullYear();
@@ -4102,7 +4103,10 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     const x = e.target; if (!x || !x.dataset || !x.dataset.invd || !can('dues') || window.matchMedia('(max-width:900px)').matches) return;   // 발행일 기재는 PC에서만
     const o = { action:'invSet', year:duesYear, row:+x.dataset.invd }; o[x.dataset.k] = !!x.value; if (x.value) o.date = x.value;
     x.disabled = true;
-    call(Object.assign({ withData:1 }, o)).then(r => { x.disabled = false; if (!r.ok) return flash(r.error); flash(x.value ? (x.dataset.k === 'h2' ? '2차 ' : '') + '발행일을 저장했습니다 (발급완료).' : '발행일을 지웠습니다.'); gotData(r); });
+    /* 1차 발급일을 넣으면 신청일도 1차 발급일로 맞춤 → 발급일을 입금일 등 앞 날짜로 넣어도 '잔액 신청'으로 잘못 보이지 않음 (2026-12-14) */
+    const rr = +x.dataset.invd, sync = x.dataset.k === 'h1' && !!x.value && !!invOf(rr).req;
+    (sync ? call(o).then(r => r.ok ? call({ action:'invSet', year:duesYear, row:rr, req:false }) : r).then(r => r.ok ? call({ withData:1, action:'invSet', year:duesYear, row:rr, req:true, date:x.value }) : r)
+          : call(Object.assign({ withData:1 }, o))).then(r => { x.disabled = false; if (!r.ok) return flash(r.error); flash(x.value ? (x.dataset.k === 'h2' ? '2차 ' : '') + '발행일을 저장했습니다 (발급완료).' : '발행일을 지웠습니다.'); gotData(r); });
   });
   let qT;
   /* 금액 칸: 입력하면 1,000 단위 쉼표 자동 */
