@@ -3712,20 +3712,33 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   /* 회비 계산서: 원하는 업체만 신청 → 반기별(6/20 · 12/20까지 신청분) 일괄 발행 */
   const invOf = row => (D.inv || []).find(d => d.id === duesYear + '_' + row) || {};
   const md = x => String(x || '').slice(5).replace('-', '/');
+  /* 2차(잔액) 계산서 (2026-12-14): 1차 발급 뒤 회원이 다시 신청하면 신청일(reqAt)이 1차 발급일보다 늦어짐 → 잔액 신청 대기 */
+  const inv2 = iv => !!(iv && iv.h1 && !iv.h2 && iv.req && String(iv.reqAt || '') > String(iv.h1));
   function invCard(){
     const me = (D.members || []).find(m => m.mine); if (!me) return '';
     const iv = invOf(me.row), past = duesYear < new Date().getFullYear();
+    const two = iv.h2 || inv2(iv);
+    const c2 = !iv.h1 ? '' : iv.h2 ? '<button type="button" class="chip inv-ok" data-invdt="' + esc(iv.h2) + '" title="2차 발급일 ' + esc(iv.h2) + '">2차 발급완료</button>'
+      : inv2(iv) ? '<span class="chip warn" title="신청일 ' + esc(iv.reqAt) + '">잔액 계산서 신청됨</span>'
+      : iv.h1 < today() ? '<button type="button" class="btn line xs" data-invreq2="1" title="나머지 회비를 내신 뒤, 그 금액으로 계산서를 한 장 더 받으실 때 누르세요">+ 잔액 계산서 신청</button>' : '';
     return '<div class="inv-wrap"><div class="inv-card inv-row' + (iv.h1 ? ' done' : iv.req ? ' on' : '') + '"><b class="inv-t">🧾 ' + duesYear + '년 계산서</b>'
-      + (iv.h1 ? '<button type="button" class="chip inv-ok" data-invdt="' + esc(iv.h1) + '" title="발급일 ' + esc(iv.h1) + '">발급완료</button>'
+      + (iv.h1 ? '<button type="button" class="chip inv-ok" data-invdt="' + esc(iv.h1) + '" title="발급일 ' + esc(iv.h1) + '">' + (two ? '1차 ' : '') + '발급완료</button>' + c2
                : '<label class="inv-ck"><input type="checkbox" data-invck="me"' + (iv.req ? ' checked' : '') + (past ? ' disabled' : '') + '> 발급 신청</label>') + '</div></div>';
   }
   function invAdm(all){
-    const rq = all.filter(m => invOf(m.row).req), n1 = rq.filter(m => invOf(m.row).h1).length, n2 = rq.filter(m => invOf(m.row).h2).length;
-    return '<div class="inv-adm" style="flex:0 0 auto;width:auto;max-width:100%;margin:0 0 0 auto;padding:6px 8px 6px 14px;gap:12px;font-size:14px;background:#fff6dc;border:2px solid #e3a008;color:#4a3200;font-weight:700"><span>🧾 계산서 신청 <b style="color:#b45309;font-size:15px">' + rq.length + '곳</b></span><span class="sub" style="color:#6b5320;font-weight:700">발급완료 <b style="color:#1d6436">' + n1 + '곳</b></span><button type="button" class="btn sm" style="background:#d97706!important;border:0!important;color:#fff!important" data-invf="1">' + (duesF === 'inv' ? '전체 보기' : '신청 업체만 보기') + '</button></div>';
+    const rq = all.filter(m => invOf(m.row).req), n1 = rq.filter(m => invOf(m.row).h1).length, n2 = rq.filter(m => invOf(m.row).h2).length, p2 = rq.filter(m => inv2(invOf(m.row))).length;
+    return '<div class="inv-adm" style="flex:0 0 auto;width:auto;max-width:100%;margin:0 0 0 auto;padding:6px 8px 6px 14px;gap:12px;font-size:14px;background:#fff6dc;border:2px solid #e3a008;color:#4a3200;font-weight:700"><span>🧾 계산서 신청 <b style="color:#b45309;font-size:15px">' + rq.length + '곳</b></span><span class="sub" style="color:#6b5320;font-weight:700">발급완료 <b style="color:#1d6436">' + n1 + '곳</b>' + (n2 ? ' (2차 ' + n2 + '곳)' : '') + '</span>' + (p2 ? '<span class="sub" style="color:#b45309;font-weight:700">잔액 신청 <b>' + p2 + '곳</b></span>' : '') + '<button type="button" class="btn sm" style="background:#d97706!important;border:0!important;color:#fff!important" data-invf="1">' + (duesF === 'inv' ? '전체 보기' : '신청 업체만 보기') + '</button></div>';
   }
   function invCell(m){
     const iv = invOf(m.row), r = m.row;
-    if (iv.h1) return '<td class="c inv"><div class="ivr"><button type="button" class="chip inv-ok" data-invedit="' + r + '" title="발급일 ' + esc(iv.h1) + ' (PC에서 누르면 수정)">발급완료</button></div></td>';
+    if (iv.h1) {
+      const p2 = inv2(iv), dd = duesOf(r), more = p2 || iv.h2 || dd.note || dst(+dd.paid || 0, dd)[0] === 'part';
+      const c1 = '<button type="button" class="chip inv-ok" data-invedit="' + r + '" data-k="h1" title="1차 발급일 ' + esc(iv.h1) + ' (PC에서 누르면 수정)">' + (iv.h2 || p2 ? '1차 ' : '') + '발급완료</button>';
+      const c2 = iv.h2 ? '<button type="button" class="chip inv-ok" data-invedit="' + r + '" data-k="h2" title="2차 발급일 ' + esc(iv.h2) + ' (PC에서 누르면 수정)">2차 발급완료</button>'
+        : p2 ? '<button type="button" class="chip warn" data-inv2x="' + r + '" title="회원 잔액 신청일 ' + esc(iv.reqAt) + ' · 두 번 누르면 신청 취소">잔액 신청</button><input type="date" class="ein ivdt" data-invd="' + r + '" data-k="h2" title="2차 발급일을 넣으면 2차 발급완료로 바뀝니다">'
+        : more ? '<button type="button" class="btn line xs" data-invedit="' + r + '" data-k="h2" title="잔액을 받아 계산서를 한 번 더 발급했을 때 2차 발급일 입력 (PC)">+2차</button>' : '';
+      return '<td class="c inv"><div class="ivr">' + c1 + c2 + '</div></td>';
+    }
     return '<td class="c inv"><div class="ivr"><label class="inv-ck sm" title="계산서 신청"><input type="checkbox" data-invck="' + r + '"' + (iv.req ? ' checked' : '') + '> 신청</label>'
       + (iv.req ? '<input type="date" class="ein ivdt" data-invd="' + r + '" data-k="h1" title="발급일을 넣으면 발급완료로 바뀝니다">' : '') + '</div></td>';
   }
@@ -4089,7 +4102,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     const x = e.target; if (!x || !x.dataset || !x.dataset.invd || !can('dues') || window.matchMedia('(max-width:900px)').matches) return;   // 발행일 기재는 PC에서만
     const o = { action:'invSet', year:duesYear, row:+x.dataset.invd }; o[x.dataset.k] = !!x.value; if (x.value) o.date = x.value;
     x.disabled = true;
-    call(Object.assign({ withData:1 }, o)).then(r => { x.disabled = false; if (!r.ok) return flash(r.error); flash(x.value ? '발행일을 저장했습니다 (발급완료).' : '발행일을 지웠습니다.'); gotData(r); });
+    call(Object.assign({ withData:1 }, o)).then(r => { x.disabled = false; if (!r.ok) return flash(r.error); flash(x.value ? (x.dataset.k === 'h2' ? '2차 ' : '') + '발행일을 저장했습니다 (발급완료).' : '발행일을 지웠습니다.'); gotData(r); });
   });
   let qT;
   /* 금액 칸: 입력하면 1,000 단위 쉼표 자동 */
@@ -4155,6 +4168,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     if (d.dv) { duesView = d.dv; if (d.y) duesYear = +d.y; return render(); }
     if (d.invdt) return flash('계산서 발급일: ' + d.invdt);
     if (d.invreq !== undefined) return run(b, { action:'invReq', year:duesYear, req: d.invreq === '1' }, d.invreq === '1' ? '계산서 발급을 신청했습니다.' : '계산서 신청을 취소했습니다.');
+    if (d.invreq2) { if (!b.dataset.sure2) { b.dataset.sure2 = '1'; b.textContent = '나머지 금액으로 신청할까요? (한 번 더 누르기)'; return; } return run(b, { action:'invReq', year:duesYear, req:true }, '잔액 계산서를 신청했습니다. 사무국에서 발급해 드립니다.'); }
     if (d.a === 'newpost') return editPost(null);
     if (d.a === 'newexec') return can('exec') ? editPost(null, true) : flash('협의회 임원만 쓸 수 있습니다.');
     if (d.del) {
@@ -4165,13 +4179,19 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       if (!b.dataset.sure2) { b.dataset.sure2 = '1'; b.textContent = '정말 삭제'; return; }
       return run(b, { action:d.del, kind:d.kind, id:d.id }, '삭제했습니다.');
     }
-    if (!can('dues') && (d.invf || d.invedit || d.invset || d.full || d.dsave || (d.bkadd && d.bkadd !== 'golf') || ['snadd','spadd'].indexOf(d.a) >= 0)) return;
+    if (!can('dues') && (d.invf || d.invedit || d.inv2x || d.invset || d.full || d.dsave || (d.bkadd && d.bkadd !== 'golf') || ['snadd','spadd'].indexOf(d.a) >= 0)) return;
     if (!can('golfDues') && ((d.bkadd && d.bkadd === 'golf') || d.a === 'gdadd')) return;
     if (!can('meet') && d.msave) return;
     if (!can('civic') && d.a === 'cadd') return;
     if (!can('golfSched') && d.a === 'gadd') return;
     if (d.invf) { duesF = duesF === 'inv' ? '' : 'inv'; return render(); }
-    if (d.invedit) { const h = invOf(+d.invedit).h1 || ''; if (window.matchMedia('(max-width:900px)').matches) return flash('계산서 발급일: ' + h + ' (수정은 PC에서)'); b.outerHTML = '<input type="date" class="ein ivdt" data-invd="' + d.invedit + '" data-k="h1" value="' + esc(h) + '" title="날짜를 지우면 발급완료가 취소됩니다">'; return; }
+    if (d.invedit) { const k = d.k === 'h2' ? 'h2' : 'h1', h = invOf(+d.invedit)[k] || ''; if (window.matchMedia('(max-width:900px)').matches) return flash('계산서 ' + (k === 'h2' ? '2차 ' : '') + '발급일: ' + (h || '없음') + ' (입력·수정은 PC에서)'); b.outerHTML = '<input type="date" class="ein ivdt" data-invd="' + d.invedit + '" data-k="' + k + '" value="' + esc(h) + '" title="' + (k === 'h2' ? '2차 발급일을 넣으면 2차 발급완료로 바뀝니다. ' : '') + '날짜를 지우면 발급완료가 취소됩니다">'; return; }
+    if (d.inv2x) {
+      if (!b.dataset.sure2) { b.dataset.sure2 = '1'; b.textContent = '신청 취소?'; return; }
+      const r = +d.inv2x, h = invOf(r).h1; b.disabled = true;
+      return call({ action:'invSet', year:duesYear, row:r, req:false }).then(x => x.ok ? call({ withData:1, action:'invSet', year:duesYear, row:r, req:true, date:h }) : x)
+        .then(x => { b.disabled = false; if (!x.ok) return flash(x.error); flash('잔액 계산서 신청을 취소했습니다.'); gotData(x); });
+    }
     if (d.invset) {
       if (d.k === 'req' && d.v === '0' && !b.dataset.sure2) { b.dataset.sure2 = '1'; b.textContent = '취소?'; return; }
       const o = { action:'invSet', year:duesYear, row:+d.invset }; o[d.k] = d.v === '1';
