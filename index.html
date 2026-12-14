@@ -131,13 +131,23 @@ window.__yceoAppInit = function(){
   /* 2) 카카오톡·네이버 등 앱 안 브라우저: 설치·알림이 안 되므로 바깥 브라우저로 */
   if (inApp) {
     var url = location.href.split('#')[0];
-    var ext = inKakao ? 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url)
-            : isAndroid ? 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end' : url;
+    var ext = isAndroid ? 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent('https://play.google.com/store/apps/details?id=com.android.chrome') + ';end'   /* 2026-12-14 갤럭시: 카톡에서도 기본 브라우저(삼성 인터넷)가 아니라 크롬으로 */
+            : inKakao ? 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url) : url;
     guide('<h2>📱 ' + (isIOS ? '사파리' : '크롬') + '에서 열어 주세요</h2><p>카카오톡 안에서는 <b>앱 설치와 알림</b>이 되지 않습니다.<br>아래 버튼을 눌러 ' + (isIOS ? '사파리로' : '크롬으로') + ' 다시 열어 주세요.</p>'
       + '<a class="big" href="' + ext + '">' + (isIOS ? '사파리로' : '크롬으로') + ' 열기</a>'
       + (isIOS ? '<p style="font-size:14px;color:#56635f;margin-top:10px">버튼이 안 되면: 오른쪽 아래 <b>···</b> → <b>다른 브라우저로 열기</b></p>' : '')
       + '<button type="button" class="sub" data-close>그냥 여기서 볼게요</button>');
     return;
+  }
+
+  /* 2-1) 갤럭시 삼성 인터넷: 앱 알림이 잘 안 와서 크롬으로 안내 (2026-12-14, 하루 한 번) */
+  if (isAndroid && /SamsungBrowser/i.test(ua) && ls.get('app_sbrowser_guide') !== new Date().toDateString()) {
+    var sUrl = location.href.split('#')[0], sExt = 'intent://' + sUrl.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent('https://play.google.com/store/apps/details?id=com.android.chrome') + ';end';
+    ls.set('app_sbrowser_guide', new Date().toDateString());
+    guide('<h2>📱 크롬으로 설치해 주세요</h2><p>삼성 인터넷에서는 <b>새 소식 알림</b>이 오지 않는 경우가 많습니다.<br>아래 버튼을 눌러 <b>크롬</b>으로 열고 앱을 설치해 주세요.</p>'
+      + '<a class="big" href="' + sExt + '">크롬으로 열기</a>'
+      + '<p style="font-size:14px;color:#56635f;margin-top:10px">예전에 삼성 인터넷으로 설치한 아이콘은 길게 눌러 삭제해 주세요.</p>'
+      + '<button type="button" class="sub" data-close>그냥 여기서 볼게요</button>');
   }
 
   /* 3) 설치 안내 */
