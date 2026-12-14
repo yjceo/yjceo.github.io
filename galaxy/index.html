@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>여주시기업인협의회 앱 설치 (갤럭시)</title>
+<link rel="icon" href="/icon-192.png">
+<style>
+  body{margin:0;font-family:system-ui,-apple-system,'Noto Sans KR','Malgun Gothic',sans-serif;background:#f4f6f5;color:#162120}
+  .w{max-width:440px;margin:0 auto;padding:32px 20px 40px}
+  .logo{width:76px;height:76px;border-radius:18px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+  h1{font-size:25px;margin:18px 0 8px}
+  p{font-size:17px;line-height:1.65;margin:8px 0}
+  .big{display:block;text-align:center;background:#2f8a4a;color:#fff;text-decoration:none;font-size:21px;font-weight:800;padding:19px;border-radius:14px;margin:22px 0 18px;box-shadow:0 4px 14px rgba(47,138,74,.3)}
+  ol{font-size:17px;line-height:1.85;padding-left:22px;margin:0 0 14px;background:#fff;border-radius:12px;padding:14px 16px 14px 36px}
+  .s{font-size:14.5px;color:#56635f}
+</style>
+</head>
+<body>
+<div class="w">
+  <img class="logo" src="/icon-192.png" alt="">
+  <h1>갤럭시 휴대폰 앱 설치</h1>
+  <p>새 소식 <b>알림</b>을 받으려면 꼭 <b>크롬(Chrome)</b>으로 설치해야 합니다.</p>
+  <a class="big" id="go" href="https://yjceo.github.io/">크롬으로 열기</a>
+  <ol>
+    <li>크롬이 열리면 아래쪽에 뜨는 <b>[설치]</b>를 누르세요.<br><span class="s">안 뜨면 오른쪽 위 <b>⋮</b> → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b></span></li>
+    <li>홈 화면의 <b>기업인협의회</b> 아이콘으로 열어 로그인</li>
+    <li>아래에 뜨는 <b>[🔔 알림 받기]</b> → <b>허용</b></li>
+  </ol>
+  <p class="s">※ 예전에 삼성 인터넷으로 설치한 아이콘이 있으면 길게 눌러 <b>삭제</b>한 뒤 설치해 주세요.</p>
+</div>
+<script>
+/* 2026-12-14 갤럭시 전용 설치 링크: 카카오톡·삼성 인터넷 등 어디서 열어도 크롬으로 넘김 (크롬이 없으면 플레이스토어 크롬 설치 화면) */
+(function(){
+  var APP = 'https://yjceo.github.io/', ua = navigator.userAgent || '';
+  var android = /Android/i.test(ua);
+  var realChrome = /Chrome\//.test(ua) && !/SamsungBrowser|KAKAOTALK|NAVER|Line\/|; wv\)|EdgA|OPR|Whale|DaumApps|FB_IAB|FBAN|Instagram|SamsungBrowser/i.test(ua);
+  var intent = 'intent://yjceo.github.io/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='
+    + encodeURIComponent('https://play.google.com/store/apps/details?id=com.android.chrome') + ';end';
+  var go = document.getElementById('go');
+  if (!android || realChrome) { go.textContent = '앱 화면으로 가기'; if (android && realChrome) location.replace(APP); return; }
+  go.href = intent;
+  setTimeout(function(){ location.href = intent; }, 400);
+})();
+</script>
+</body>
+</html>
