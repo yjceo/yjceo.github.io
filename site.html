@@ -2661,14 +2661,17 @@ var DEFAULT_PW = '00000000', PW_RULE = /^[\x21-\x7E]{6,20}$/, PW_MSG = '비밀�
   /* r: 'admin' | 'member' | null · pm: 권한 (화면 표시용, 실제 허용은 서버가 다시 확인) */
   /* 홈페이지 수정은 PC에서만 (2026-12-09): 휴대폰·태블릿(폭 900px 이하 또는 터치 화면)에서는 수정 버튼·수정 막대를 숨김 */
   function isPC(){ return !window.matchMedia('(max-width:900px), (pointer:coarse)').matches; }
+  /* 2026-12-28 홈페이지 수정은 관리자 계정(관리자 비밀번호 로그인)만. 다른 총괄관리자 회원에게는 버튼이 없고 서버도 거절함 */
+  function isOwner(){ return editRole === 'admin' && /^(0\.|demo:0:)/.test(String(editKey || '')); }
   function setRole(r, k, pm){
     editRole = r; editKey = k || null;
+    root.classList.toggle('yceo-ownpb', !!(pm && pm.__ownPhoto));
     root.classList.toggle('yceo-admin', r === 'admin');
     root.classList.toggle('yceo-photo', r === 'admin' || !!(r && pm && pm.photo));
     try { sessionStorage.setItem('yceo_perm', JSON.stringify(pm || {})); } catch(e) {}
-    if (!document.getElementById('yceo-photo-css')) { var cs = document.createElement('style'); cs.id = 'yceo-photo-css'; cs.textContent = '#yceo.yceo-photo #yceo-gal .y-adm-tools{display:flex}#yceo.yceo-photo #yceo-gal .y-x{display:inline-block}@media (max-width:900px),(pointer:coarse){#yceo-editbtn,#yceo-editbar{display:none!important}}'; document.head.appendChild(cs); }
+    if (!document.getElementById('yceo-photo-css')) { var cs = document.createElement('style'); cs.id = 'yceo-photo-css'; cs.textContent = '#yceo.yceo-photo #yceo-gal .y-adm-tools{display:flex}#yceo.yceo-photo #yceo-gal .y-x{display:inline-block}@media (max-width:900px),(pointer:coarse){#yceo-editbtn,#yceo-editbar{display:none!important}}#yceo-editbtn{background:#6d28d9!important;color:#fff!important}#yceo.yceo-admin .y-adm-tools .y-btn[data-adm="ntc"],#yceo.yceo-admin .y-adm-tools .y-btn[data-adm="sync"],#yceo.yceo-ownpb .y-adm-tools .y-btn[data-adm="gal"]{color:#6d28d9!important;border-color:#a78bfa!important;background:#f5f0ff!important}'; document.head.appendChild(cs); }
     if (window.__yceoPB) window.__yceoPB.vis();
-    if (r === 'admin') {
+    if (isOwner()) {
       if (!editBtn) {
         editBtn = document.createElement('button'); editBtn.type = 'button'; editBtn.id = 'yceo-editbtn'; editBtn.textContent = '✏️ 홈페이지 수정';
         editBtn.addEventListener('click', function(){ closeMembers(); startEdit(); });
@@ -2682,7 +2685,7 @@ var DEFAULT_PW = '00000000', PW_RULE = /^[\x21-\x7E]{6,20}$/, PW_MSG = '비밀�
   }
   function onPaste(e){ e.preventDefault(); var t = (e.clipboardData || window.clipboardData).getData('text'); document.execCommand('insertText', false, t); }
   function startEdit(){
-    if (!isPC()) return;
+    if (!isPC() || !isOwner()) return;
     editing = true; if (editBtn) editBtn.hidden = true;
     root.classList.add('yceo-editing');
     edEls.forEach(function(el){ el.setAttribute('data-before', el.innerHTML); el.setAttribute('contenteditable','true'); el.addEventListener('paste', onPaste); });
@@ -2702,7 +2705,7 @@ var DEFAULT_PW = '00000000', PW_RULE = /^[\x21-\x7E]{6,20}$/, PW_MSG = '비밀�
     editing = false; root.classList.remove('yceo-editing');
     edEls.forEach(function(el){ if (revert) el.innerHTML = el.getAttribute('data-before'); el.removeAttribute('contenteditable'); el.removeEventListener('paste', onPaste); });
     if (editBar) editBar.hidden = true;
-    if (editBtn && editRole === 'admin') editBtn.hidden = !isPC();
+    if (editBtn && isOwner()) editBtn.hidden = !isPC();
   }
   function saveEdit(btn){
     var map = {}; for (var k in siteContent) map[k] = siteContent[k];
@@ -2758,6 +2761,35 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   const PERM_OLD = { 승인:['입회신청'], 회계:['회비','골프회비'], 일정:['정기모임','행사'], 사진:['활동사진'], 임원:[] };
   const permArr = v => { const o = []; String(v || '').split(/[,\s·/]+/).forEach(x => (PERM_OLD[x] || [x]).forEach(y => { if (PERMS.some(p => p[0] === y) && o.indexOf(y) < 0) o.push(y); })); return o; };
   const can = k => adm() || !!(D && D.perms && D.perms[k]);
+  /* ===== 2026-12-28 나만(총괄관리자만) 보이는 제목은 보라색 =====
+     일반회원이나 그 페이지 권한을 받은 회원에게도 보이면 원래 색. 회원에게 권한을 주거나 빼면 자동으로 바뀜 */
+  const partOf = k => { const p0 = PERMS.find(p => p[3] === k); return p0 ? ((D && D.members) || []).filter(m => { const a = permArr(m.perm); return a.indexOf('관리자') < 0 && a.indexOf(p0[0]) >= 0; }) : []; };
+  const ownOnly = k => adm() && !partOf(k).length;
+  const admMates = () => ((D && D.members) || []).filter(m => !m.mine && permArr(m.perm).indexOf('관리자') >= 0).map(m => m.name);
+  const ownTip = k => { if (!adm()) return ''; const a = admMates(), p = k ? partOf(k).map(m => m.name) : [];
+    return p.length ? '권한 회원에게도 보임: ' + p.join(', ') : a.length ? '총괄관리자만 보임 (나, ' + a.join(', ') + ')' : '나만 보임'; };
+  const permsX = () => Object.assign({}, D && D.perms, { __ownPhoto: ownOnly('photo') });
+  const TABK = { apply:'apply', inq:'inq' }, BOXK = { meet:'meet', dues:'dues', civic:'civic', golf:'golfSched', golfdues:'golfDues' };
+  function markOwn(){
+    if (!adm()) return;
+    const put = (els, k) => { const o = ownOnly(k), t = ownTip(k); els.forEach(x => { x.classList.toggle('own', o); if (!x.title) x.title = t; }); };
+    if (TABK[tab]) put($$('#m-main .m-bar h2'), TABK[tab]);
+    const bk = BOXK[tab];
+    if (bk) { put($$('#m-main .admin-box, #m-main .bk-drop, #m-main .inv-adm'), bk); put($$('#m-main th').filter(x => /^(계산서|관리)$/.test(x.textContent)), bk); }
+    if (tab === 'roster') { put($$('#m-main .legend span').filter(x => /신청서|비밀번호/.test(x.textContent)), 'roster'); put($$('#m-main .chip.pm'), 'roster'); put($$('#m-main .ico [data-app], #m-main .ico [data-pw]'), 'roster'); }
+    const a = admMates();
+    $('#m-main').insertAdjacentHTML('afterbegin', '<div class="own-lg"><i></i><b>보라색</b> = ' + (a.length ? '총괄관리자만 보임 (나, ' + esc(a.join(', ')) + ')' : '나만 보임') + '<span>그 외 색 = 일반회원 또는 권한 회원에게도 보임</span></div>');
+  }
+  if (!document.getElementById('yceo-own-css')) { const cs = document.createElement('style'); cs.id = 'yceo-own-css'; cs.textContent = ''
+    + '#yceo-m .m-tab.own{color:#d8b4fe;background:rgba(167,107,250,.26)}#yceo-m .m-tab.own[aria-selected="true"]{color:#6d28d9;background:var(--ground)}#yceo-m .m-bar h2.own{color:#6d28d9}'
+    + '#yceo-m .admin-box.own,#yceo-mv .admin-box.own{border-color:#a78bfa;background:#faf7ff}#yceo-m .admin-box.own h4,#yceo-mv .admin-box.own h4,#yceo-mv h4.own{color:#6d28d9}'
+    + '#yceo-m .bk-drop.own{border-color:#a78bfa!important;color:#6d28d9!important;background:#faf7ff}#yceo-m .inv-adm.own{border-color:#a78bfa!important;background:#faf7ff!important}'
+    + '#yceo-m th.own,#yceo-m .legend span.own,#yceo-m .ico button.own small{color:#6d28d9!important}#yceo-m th.own{background:#efe7ff}#yceo-m .chip.pm.own{background:#efe7ff;color:#6d28d9}'
+    + '#yceo-m .own-lg{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13.5px;color:#6d28d9;margin:0 0 12px}#yceo-m .own-lg i{width:12px;height:12px;border-radius:3px;background:#6d28d9}#yceo-m .own-lg span{color:#5b665f;margin-left:8px}'
+    + '#yceo-sync{position:fixed;left:16px;bottom:16px;z-index:2147483001;background:#0e2a2c;color:#fff;font:600 14px/1.4 inherit;font-size:14px;padding:9px 14px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.2)}#yceo-sync[hidden]{display:none}'
+    + '#yceo-fail{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483002;width:min(560px,calc(100vw - 32px));box-sizing:border-box;background:#fff;color:#7a1d14;border:2px solid #d92d20;border-radius:12px;padding:14px 16px;font-size:15px;line-height:1.5;box-shadow:0 8px 28px rgba(0,0,0,.25)}'
+    + '#yceo-fail p{margin:0 0 10px}#yceo-fail button{font:700 14px/1 inherit;font-size:14px;padding:9px 14px;margin-right:8px;border-radius:8px;border:1px solid #d92d20;background:#fff;color:#b42318;cursor:pointer}#yceo-fail button[data-f="re"]{background:#d92d20;color:#fff}';
+    document.head.appendChild(cs); }
   const whoChips = () => adm() ? '<span class="chip role">' + (D && D.me && D.me.row ? '총괄관리자' : '관리자') + '</span>'
     : '<span class="chip role">' + (can('officer') ? '임원' : '회원') + '</span>' + PERMS.slice(1).filter(p => can(p[3])).map(p => ' <span class="chip pm" title="' + p[1] + ' 편집 권한">' + p[1] + '</span>').join('');
   /* 골프모임 입장: 골프회원 · 총괄관리자 (+ 골프 일정·골프 회비 권한) — 서버도 같은 기준으로 골프 일정을 내려줌 */
@@ -2869,26 +2901,172 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   }
 
   /* ================= 서버 호출 ================= */
-  function call(body){
+  function raw(body){
     if (body.action !== 'login') body.token = tok;
     if (body.action === 'docUp' && typeof FC === 'object') for (const k in FC) delete FC[k];
-    const p = DEMO ? demo(body) : fetch(ENDPOINT, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
-      .then(r => r.json()).catch(() => ({ ok:false, error:'서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.' }));
-    return p.then(res => { if (res && res.relogin) logout(res.error); else if (res && res.denied) setTimeout(() => load(true), 50); return res || { ok:false, error:'응답이 없습니다.' }; });
+    const n0 = doneN;
+    const p = DEMO ? demo(body).then(r => body.action === 'data' ? clone(r) : r) : fetch(ENDPOINT, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
+      .then(r => r.json()).catch(() => ({ ok:false, net:true, error:'서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.' }));
+    return p.then(res => { res = res || { ok:false, error:'응답이 없습니다.' }; if (res.data) res.data.__n = n0; if (body.action === 'data') res.__n = n0;
+      if (res.relogin) { ops = []; sending = false; waiters.splice(0).forEach(f => f()); pill(); logout(res.error); } else if (res.denied) needSync = true; return res; });
   }
+  /* 바로 저장(save) 대기줄이 있으면 그 저장이 끝난 뒤 보냄 (순서 유지) */
+  function call(body){
+    if (/^(login|file|postView)$/.test(body.action)) return raw(body);
+    return idle().then(() => raw(body)).then(r => { if (needSync && !ops.length) { needSync = false; if (body.action !== 'data') setTimeout(() => load(true), 50); } return r; });
+  }
+  /* 여러 건을 차례로 저장: 새 서버(srv 43)면 한 번의 요청으로 */
+  function callAll(items){
+    if (!items.length) return call({ action:'data' }).then(r => (r.ok === false ? r : { ok:true, data:r }));
+    if (D && D.srv >= 43) return call({ action:'batch', items: items.map(x => Object.assign({ cid:newCid() }, x)), withData:1 });
+    return items.reduce((p, x, i) => p.then(r => r && r.ok === false ? r : call(Object.assign({}, x, i === items.length - 1 ? { withData:1 } : {}))), Promise.resolve(null));
+  }
+  /* ===== 2026-12-28 바로 저장: 화면을 먼저 바꾸고 서버 저장은 뒤에서 차례대로 =====
+     - 서버가 거절하거나 연결이 끊기면 화면을 되돌리고 빨간 안내창(다시 저장)을 띄움
+     - 새 줄은 임시 번호(tmp_)로 보이다가 저장되면 진짜 번호로 바뀜
+     - cid(저장 번호): 다시 보내도 서버가 한 번만 저장 */
+  let ops = [], base = null, sending = false, doneN = 0, needSync = false; const waiters = [], idMap = {};
+  const clone = x => JSON.parse(JSON.stringify(x));
+  const newCid = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  const real = id => idMap[id] || id;
+  const isTmp = id => /^tmp_/.test(String(id)) && !idMap[id];
+  const idle = () => ops.length ? new Promise(ok => waiters.push(ok)) : Promise.resolve();
+  const L_ = (d, k) => d[k] || (d[k] = []);
+  const rm = (d, k, id) => { d[k] = L_(d, k).filter(x => x.id !== id); return true; };
+  const put_ = (d, k, id, o) => { const a = L_(d, k), i = a.findIndex(x => x.id === id); o.id = id; o.updatedAt = Date.now(); if (i >= 0) { Object.keys(a[i]).forEach(z => { if (!(z in o)) delete a[i][z]; }); Object.assign(a[i], o); } else a.push(o); return true; };
+  const by = (d, k, id) => L_(d, k).find(x => x.id === id);
+  const people = (d, row) => [(d.members || []).find(x => +x.row === +row), (d.former || []).find(x => +x.row === +row), (d.apps || []).find(x => +x.row === +row), d.myApp && +d.myApp.row === +row ? d.myApp : null].filter(Boolean);
+  const nowS = () => { const t = new Date(); return today() + ' ' + pad(t.getHours()) + ':' + pad(t.getMinutes()); };
+  const pick = (o, ks) => { const r = {}; ks.forEach(k => { if (o && o[k] !== undefined) r[k] = o[k]; }); return r; };
+  function setSt(d, row, st){
+    const a = (d.apps || []).find(x => +x.row === +row); if (!a) return false;
+    a.status = st; const old = (d.members || []).find(x => +x.row === +row);
+    d.members = (d.members || []).filter(x => +x.row !== +row); d.former = (d.former || []).filter(x => +x.row !== +row);
+    if (st === '정회원') d.members.push(old || Object.assign(pick(a, ['row','ind','name','company','position','phone','tel','email','product','factoryAddr','web','title','perm','payer','quit','photo','card','biz','fac','signImg']), { golf:a.golf === 'Y', approvedAt:a.doneAt || '', mine: !!d.me && +d.me.row === +row }));
+    if (st === '이전회원') d.former.push({ row:a.row, name:a.name, company:a.company, approvedAt:a.doneAt || '', former:true, payer:a.payer || '' });
+    return true;
+  }
+  const flds = (d, row, f) => { const p = people(d, row); p.forEach(x => Object.assign(x, f)); return !!p.length; };
+  const boardK = ex => ex ? 'execPosts' : 'posts';
+  const addTo = k => (d, b, t) => { L_(d, k).push(Object.assign({ createdAt:Date.now() }, b.item, { id:t })); return true; };
+  const delFrom = k => (d, b) => rm(d, k, b.id);
+  const savePost = ex => (d, b, t) => { const k = boardK(ex), cur = b.id ? by(d, k, b.id) : null; if (b.id && !cur) return false;
+    const o = { title:String(b.title || '').slice(0, 120), body:b.body || '', files:(b.keep || []).slice(), updatedAt:Date.now() };
+    if (cur) Object.assign(cur, o); else L_(d, k).push(Object.assign(o, { id:t, authorRow:d.me.row, author:d.me.name || '관리자', createdAt:Date.now(), views:0, cmts:[] })); return true; };
+  const OPT = {
+    dues: (d, b) => { const id = b.year + '_' + b.row, o = by(d, 'dues', id) || {}; return put_(d, 'dues', id, { year:b.year, row:b.row, paid:+b.paid || 0, date:b.date || '', note: b.note !== undefined ? String(b.note).slice(0, 100) : (o.note || ''), full: b.full !== undefined ? !!b.full : !!o.full }); },
+    invReq: (d, b) => { if (!d.me || !d.me.row) return false; const id = b.year + '_' + d.me.row, o = Object.assign({ year:b.year, row:d.me.row }, by(d, 'inv', id)); o.req = !!b.req; o.reqAt = o.req ? today() : ''; return put_(d, 'inv', id, o); },
+    invSet: (d, b) => { const id = b.year + '_' + b.row, o = Object.assign({ year:b.year, row:+b.row }, by(d, 'inv', id)), dt = b.date || today();
+      if (b.req !== undefined) { o.req = !!b.req; o.reqAt = o.req ? (o.reqAt || dt) : ''; }
+      ['h1','h2'].forEach(k => { if (b[k] !== undefined) o[k] = b[k] ? (b.date ? dt : (o[k] || dt)) : ''; }); return put_(d, 'inv', id, o); },
+    sponAdd: addTo('sponsors'), sponDel: delFrom('sponsors'), spendAdd: addTo('spend'), spendDel: delFrom('spend'), golfdueAdd: addTo('golfdues'), golfdueDel: delFrom('golfdues'),
+    sponEdit: (d, b) => { const o = by(d, 'sponsors', b.id); return !!o && !!Object.assign(o, b.item); },
+    bankAdd: (d, b, t) => { L_(d, 'bank').push(Object.assign({ createdAt:Date.now(), manual:true, seq:Date.now() }, b.item, { id:t })); return true; },
+    bankDel: delFrom('bank'), bankEdit: (d, b) => { const o = by(d, 'bank', b.id); return !!o && !!Object.assign(o, b.item); },
+    eventAdd: (d, b, t) => addTo(b.kind === 'golf' ? 'golf' : 'civic')(d, b, t), eventDel: (d, b) => rm(d, b.kind === 'golf' ? 'golf' : 'civic', b.id),
+    inqStatus: (d, b) => { const o = by(d, 'inquiries', b.id); if (!o) return false; o.status = b.status === '신규' ? '신규' : '처리완료'; o.doneAt = o.status === '처리완료' ? Date.now() : ''; return true; }, inqDel: delFrom('inquiries'),
+    rsvp: (d, b) => { if (!d.me || !d.me.row) return false; const id = b.event + '__' + d.me.row, m = (d.members || []).find(o => +o.row === +d.me.row) || {}; d.rsvps = L_(d, 'rsvps').filter(r => !(r.event === b.event && +r.row === +d.me.row));
+      if (b.status) d.rsvps.push({ id, event:b.event, row:d.me.row, name:d.me.name || m.name || '', company:m.company || '', status:b.status }); return true; },
+    setPayer: (d, b) => flds(d, b.row, { payer:b.payer }), update: (d, b) => flds(d, b.row, b.fields), myUpdate: (d, b) => flds(d, d.me.row, b.fields),
+    setMember: (d, b) => { const p = people(d, b.row); if (!p.length) return false; p.forEach(x => { const ap = 'status' in x;
+      if (b.title !== undefined) x.title = b.title; if (b.payer !== undefined) x.payer = b.payer; if (b.golf !== undefined) x.golf = ap ? (b.golf ? 'Y' : '') : !!b.golf; if (b.perms !== undefined) x.perm = b.perms.join(','); }); return true; },
+    status: (d, b) => { const a = (d.apps || []).find(x => +x.row === +b.row); if (a) a.doneAt = nowS(); return setSt(d, b.row, b.status); },
+    quit: (d, b) => { const a = (d.apps || []).find(x => +x.row === +b.row); if (a) { a.quitAt = today(); a.quit = ''; a.perm = ''; } return setSt(d, b.row, '이전회원'); }, rejoin: (d, b) => setSt(d, b.row, '정회원'),
+    postSave: savePost(false), execSave: savePost(true), postDel: delFrom('posts'), execDel: delFrom('execPosts'),
+    cmtAdd: (d, b, t) => { const p = by(d, boardK(b.ex), b.post); if (!p) return false; const m = (d.members || []).find(o => +o.row === +d.me.row) || {}; (p.cmts = p.cmts || []).push({ id:t, row:d.me.row, author:d.me.name || '관리자', company:m.company || '', body:b.body, createdAt:Date.now() }); return true; },
+    cmtDel: (d, b) => { ['posts','execPosts'].forEach(k => (d[k] || []).forEach(p => { p.cmts = (p.cmts || []).filter(c => c.id !== b.id); })); return true; },
+    meetSave: (d, b) => { const c = by(d, 'meetings', b.key) || {}; return put_(d, 'meetings', b.key, { key:b.key, date: b.date !== undefined ? b.date : (c.date || ''), time:b.time || '', place:b.place || '', notes:b.notes || '', program: b.pdel ? null : (c.program || null), files:(c.files || []).filter(f => !b.keep || b.keep.indexOf(f.id) >= 0), guests:c.guests || [] }); },
+    guestAdd: (d, b, t) => { const c = by(d, 'meetings', b.key) || (put_(d, 'meetings', b.key, { key:b.key, date:'', time:'', place:'', notes:'', program:null, files:[] }), by(d, 'meetings', b.key)); (c.guests = c.guests || []).push({ id:t, name:b.name, pos:b.pos || '', at:Date.now() }); return true; },
+    guestDel: (d, b) => { const c = by(d, 'meetings', b.key); if (c) c.guests = (c.guests || []).filter(g => g.id !== b.id); return true; }
+  };
+  const IDS = { sponAdd:1, spendAdd:1, golfdueAdd:1, bankAdd:1, eventAdd:1, postSave:1, execSave:1, cmtAdd:1 };   // 서버가 새 번호(id)를 돌려주는 저장
+  const quick = b => !!OPT[b.action] && !b.file && !(b.files || []).length;
+  const fixIds = b => { const o = Object.assign({}, b); ['id','post'].forEach(k => { if (o[k]) o[k] = real(o[k]); }); if (typeof o.event === 'string') o.event = o.event.replace(/tmp_\w+/, real); return o; };
+  const replay = (d, list) => { list.forEach(op => op.items.forEach(x => { try { OPT[x.b.action](d, fixIds(x.b), real(x.t)); } catch (e) {} })); return d; };
+  /* 서버에서 받은 새 데이터 쓰기: 아직 저장 중인 것이 있으면 그 위에 다시 얹음 */
+  function adopt(d, n){
+    if (n !== undefined && n !== doneN) return false;   /* 받는 사이에 다른 저장이 끝났으면 옛 데이터이므로 버림 */
+    delete d.__n; if (ops.length) { base = d; D = replay(clone(d), ops); } else D = d;
+    role = D.role || role; ss.set('yceo_role', role); if (!ops.length) keepD(); if (onRole) onRole(role, tok, permsX()); return true;
+  }
+  /* 화면을 다시 그려도 회비표에 입력해 둔 다른 줄의 값은 남김 */
+  function draw(skip){
+    const keep = $$('#m-main input[id]').filter(i => /^d[pdf]\d+$/.test(i.id) && i.id.slice(2) !== String(skip) && (i.type === 'checkbox' ? i.checked !== i.defaultChecked : i.value !== i.defaultValue)).map(i => [i.id, i.value, i.checked]);
+    render(); keep.forEach(k => { const i = $('#' + k[0]); if (i) { i.value = k[1]; i.checked = k[2]; } });
+  }
+  const busy = () => { const a = document.activeElement, m = $('#m-main'); if (!m) return true;
+    return (a && m.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || !!bkEdit || !!gfEdit || !!m.querySelector('[data-sure2],.ask,[id^="bw-"]')
+      || $$('#m-main input,#m-main textarea').some(i => i.type !== 'search' && (i.type === 'checkbox' || i.type === 'radio' ? i.checked !== i.defaultChecked : i.type === 'file' ? i.files.length : i.value !== i.defaultValue)); };
+  const sig = d => JSON.stringify(d, (k, v) => /^(updatedAt|createdAt|seq|editedAt|__n|srv|id|at)$/.test(k) ? undefined : v);
+  function pill(t, ms){ let p = document.getElementById('yceo-sync'); if (!p) { p = document.createElement('div'); p.id = 'yceo-sync'; p.setAttribute('role', 'status'); document.body.appendChild(p); }
+    clearTimeout(p.__t); if (t) { p.textContent = t; p.hidden = false; if (ms) p.__t = setTimeout(() => p.hidden = true, ms); } else p.hidden = true; }
+  function save(bodies, okMsg, o){
+    o = o || {}; const list = [].concat(bodies);
+    if (!D || !list.every(quick)) return callAll(list).then(r => { if (!r.ok) { flash(r.error); return r; } if (okMsg) flash(okMsg); gotData(r); return r; });
+    if (!ops.length) base = clone(D);
+    const op = { items: list.map(b => ({ b, t:'tmp_' + newCid(), cid:newCid() })), msg:okMsg, done:o.done };
+    op.items.forEach(x => OPT[x.b.action](D, fixIds(x.b), x.t));
+    ops.push(op); draw(o.skip); pill('화면에 반영했습니다 · 저장 중' + (ops.length > 1 ? ' (' + ops.length + '건)' : '') + '…'); pump();
+    return Promise.resolve({ ok:true, queued:true });
+  }
+  function sendOp(op, tryN){
+    const its = op.items.map(x => Object.assign(fixIds(x.b), { cid:x.cid })), last = ops.length === 1, srv = base && base.srv >= 43;
+    const one = its.length === 1 ? raw(Object.assign(its[0], last ? { withData:1 } : {}))
+      : srv ? raw(Object.assign({ action:'batch', items:its }, last ? { withData:1 } : {}))
+      : its.reduce((p, b, i) => p.then(a => a.ok === false ? a : raw(Object.assign(b, last && i === its.length - 1 ? { withData:1 } : {})).then(r => { if (r.ok) r.results = (a.results || []).concat([r]); return r; })), Promise.resolve({ results:[] }));
+    return one.then(r => r.net && srv && tryN < 2 && ops[0] === op ? new Promise(ok => setTimeout(ok, 1500)).then(() => sendOp(op, tryN + 1)) : r);
+  }
+  function pump(){
+    if (sending || !ops.length) return; sending = true; const op = ops[0];
+    sendOp(op, 0).then(r => {
+      if (ops[0] !== op) return;   /* 로그아웃됨 */
+      sending = false; ops.shift(); doneN++;
+      const before = D ? sig(D) : '';
+      if (!r.ok) {
+        D = replay(clone(base), ops); needSync = true; draw(); failBox(op, r.error);
+      } else {
+        const rs = op.items.length === 1 ? [r] : (r.results || []);
+        op.items.forEach((x, i) => { if (IDS[x.b.action] && rs[i] && rs[i].id && !x.b.id) { idMap[x.t] = String(rs[i].id); } });
+        if (r.data && r.data.ok) adopt(r.data);
+        else { replay(base, [op]); swapIds(D); if (!ops.length) needSync = true; }
+        swapDom(op);
+        if (sig(D) !== before && !busy()) draw();
+        if (op.done) op.done(r);
+        if (op.msg) flash(op.msg);
+      }
+      if (ops.length) { pill('저장 중 (' + ops.length + '건)…'); return pump(); }
+      base = null; keepD(); waiters.splice(0).forEach(f => f());
+      if (r.ok) pill('저장 완료 ✓', 1800); else pill();
+      if (needSync) { needSync = false; load(true); }
+    });
+  }
+  function swapIds(d){ if (!d) return; Object.keys(d).forEach(k => { if (Array.isArray(d[k])) d[k].forEach(x => { if (!x) return; if (idMap[x.id]) x.id = idMap[x.id]; if (typeof x.event === 'string') x.event = x.event.replace(/tmp_\w+/, real); (x.cmts || []).forEach(c => { if (idMap[c.id]) c.id = idMap[c.id]; }); }); }); }
+  function swapDom(op){ op.items.forEach(x => { const t = x.t, n = idMap[t]; if (!n) return; [root, mv].forEach(R => R && R.querySelectorAll('*').forEach(e => { for (const a of [].slice.call(e.attributes)) if (a.value.indexOf(t) >= 0) e.setAttribute(a.name, a.value.split(t).join(n)); })); if (bkEdit === t) bkEdit = n; if (gfEdit === t) gfEdit = n; }); }
+  function failBox(op, err){
+    let f = document.getElementById('yceo-fail'); if (f) f.remove();
+    f = document.createElement('div'); f.id = 'yceo-fail'; f.setAttribute('role', 'alert');
+    f.innerHTML = '<p><b>⚠ 저장되지 않아 화면을 되돌렸습니다.</b><br>' + esc(err || '알 수 없는 오류') + '</p><button type="button" data-f="re">다시 저장</button><button type="button" data-f="x">닫기</button>';
+    document.body.appendChild(f);
+    f.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; f.remove(); if (b.dataset.f !== 're' || !D) return;
+      if (!ops.length) base = clone(D); op.items.forEach(x => OPT[x.b.action](D, fixIds(x.b), real(x.t))); ops.push(op); draw(); pill('저장 중…'); pump(); });
+  }
+  if (!window.__yceoLeave) { window.__yceoLeave = 1; window.addEventListener('beforeunload', e => { if (ops.length) { e.preventDefault(); e.returnValue = ''; } }); }
+  function askOut(){ if (!ops.length) return logout(); flash('저장이 끝나면 로그아웃합니다…'); idle().then(() => { if (tok) logout(); }); }
   function logout(msg){ try { if (typeof FDB === 'object' && FDB) { FDB.then(db => db && db.close()); FDB = null; } indexedDB.deleteDatabase('yceo-files'); } catch (x) {} tok = null; role = null; D = null; area = ''; ss.set('yceo_area', null); ss.set('yceo_tok', null); ss.set('yceo_role', null); ss.set('yceo_D', null); if (onRole) onRole(null); render(); if (msg) { const m = $('#m-msg'); if (m) m.textContent = msg; } }
   function keepD(){ try { if (D) sessionStorage.setItem('yceo_D', JSON.stringify(D)); } catch (x) {} }
   function load(keep){
     if (!keep && !D) { try { const c = JSON.parse(sessionStorage.getItem('yceo_D') || 'null'); if (c && c.ok) { D = c; role = c.role || role; render(); keep = true; } } catch (x) {} }
     if (!keep) $('#m-main').innerHTML = '<div class="empty"><b>불러오는 중…</b></div>';
     return call({ action:'data' }).then(res => {
-      if (!res.ok) { if (!tok) return; $('#m-main').innerHTML = '<div class="empty"><b>불러오지 못했습니다</b>' + esc(res.error) + '</div>'; return; }
-      D = res; role = res.role; ss.set('yceo_role', role); keepD(); if (onRole) onRole(role, tok, D.perms); render();
+      if (!res.ok) { if (!tok) return; if (keep && D) return flash('최신 내용을 불러오지 못했습니다. ' + (res.error || '')); $('#m-main').innerHTML = '<div class="empty"><b>불러오지 못했습니다</b>' + esc(res.error) + '</div>'; return; }
+      const b0 = keep && D ? sig(D) : ''; if (!adopt(res, res.__n)) return;
+      if (b0 && sig(D) === b0) return;   /* 바뀐 것이 없으면 화면을 다시 그리지 않음 (깜박임·입력 지워짐 방지) */
+      if (b0 && busy()) return; draw();
     });
   }
 
   /* 속도: 저장 응답에 새 데이터가 같이 오면 바로 화면 갱신 (다시 불러오지 않음) */
-  function gotData(r){ if (r && r.data && r.data.ok) { D = r.data; role = D.role; ss.set('yceo_role', role); keepD(); if (onRole) onRole(role, tok, D.perms); render(); } else load(true); }
+  function gotData(r){ if (r && r.data && r.data.ok) { if (!adopt(r.data, r.data.__n)) return load(true); draw(); } else return load(true); }
 
   /* ================= 파일 ================= */
   function readFile(f){
@@ -2994,7 +3172,8 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     const keepAll = (md.files || []).map(f => f.id), old = (md.files || []).find(f => f.id === id) || {};
     const body = { action:'meetSave', key:k, time:md.time || '', place:md.place || '', notes:md.notes || '', notify:false, keep: t === 'file' ? keepAll.filter(x => x !== id) : keepAll };
     if (!file && t === 'prog') body.pdel = true;
-    flash(file ? '파일을 그림으로 바꿔 올리는 중… (몇 초 걸립니다)' : '삭제하는 중…'); if (btn) btn.disabled = true;
+    if (!file) return save(body, t === 'prog' ? '식순을 삭제했습니다.' : '자료를 삭제했습니다.');
+    flash('파일을 그림으로 바꿔 올리는 중… (몇 초 걸립니다)'); if (btn) btn.disabled = true;
     return toImg(file || null).then(img => {
       if (img && t === 'prog') body.file = img;
       if (img && t === 'file') body.files = [Object.assign(img, { label: old.label || old.name || file.name.replace(/\.[^.]+$/, '') })];
@@ -3126,10 +3305,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       const base = Math.max.apply(null, have.filter(h => !h.manual).map(h => +h.seq || 0).concat([0]));
       add.forEach((x, i) => { x.seq = base + i + 1; if (!x.cat) x.cat = bankGuess(acct, x); delete x.fix; });
       st('통장 내역을 맞추는 중…');
-      const chk = r => { if (!r.ok) throw new Error(r.error); };
-      return upd.reduce((p, u) => p.then(() => call({ action:'bankEdit', id:u.h.id, item:{ date:u.h.date, desc:u.x.desc, cat:u.h.cat || '', inn:+u.h.inn || 0, out:+u.h.out || 0 } }).then(chk)), Promise.resolve())
-        .then(() => del.reduce((p, h) => p.then(() => call({ action:'bankDel', id:h.id }).then(chk)), Promise.resolve()))
-        .then(() => add.length ? call({ action:'bankAddMany', acct:acct, items:add, withData:1 }) : call({ action:'data' }).then(r => (r.ok === false ? r : { ok:true, data:r })))
+      return callAll(upd.map(u => ({ action:'bankEdit', id:u.h.id, item:{ date:u.h.date, desc:u.x.desc, cat:u.h.cat || '', inn:+u.h.inn || 0, out:+u.h.out || 0 } })).concat(del.map(h => ({ action:'bankDel', id:h.id })), add.length ? [{ action:'bankAddMany', acct:acct, items:add }] : []))
         .then(r => {
           st(''); if (!r.ok) return flash(r.error);
           const msg = [];
@@ -3144,9 +3320,8 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
           const sk = (ap.skip.length ? ' · 회비 자동 정산 제외 ' + ap.skip.length + '건: ' + ap.skip.join(', ') : '') + (um ? ' · 입금자 이름으로 회원을 찾지 못한 입금 ' + um + '건은 목록에 ⚠ 회원 확인으로 표시했습니다' : '');
           const jobs = ap.list.map(x => ({ action:'dues', year:x.year, row:+x.m.row, paid:x.paid, date:x.date, note:x.note, full:x.full })).concat(sp.list.map(z => ({ action:'sponAdd', item:z.item })));
           if (!jobs.length) return flash(base + sk);
-          jobs[jobs.length - 1].withData = 1;
           st('회비·찬조·성금 자동 정산 중…');
-          return jobs.reduce((p, j) => p.then(() => call(j).then(rr => { if (!rr.ok) throw new Error(rr.error || '저장 실패'); return rr; })), Promise.resolve())
+          return callAll(jobs).then(rr => { if (!rr.ok) throw new Error(rr.error || '저장 실패'); return rr; })
             .then(rr => { st(''); if (rr && rr.data && rr.data.ok) gotData(rr); else load(true);
               flash(base + (ap.list.length ? ' · 회비 자동 정산 ' + ap.list.length + '명: ' + ap.list.map(x => x.m.name + ' ' + x.year + '년 ' + won(x.paid) + '원' + (x.paid >= D.fee || (x.full && x.paid > 0) ? ' 납부 완료' : ' 분납')).join(', ') : '')
                 + (sp.list.length ? ' · 찬조·성금 자동 등록 ' + sp.list.length + '건: ' + sp.list.map(z => z.m.name + ' ' + won(z.item.amount) + '원(' + z.x.cat + ')').join(', ') : '') + sk, 12000); })
@@ -3303,7 +3478,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       ? '<p class="hint">' + esc(qAt(m.quit)) + '에 탈퇴를 신청했습니다. 사무국에서 확인한 뒤 처리합니다.' + (qWhy(m.quit) ? '<br>사유: ' + esc(qWhy(m.quit)) : '') + '</p><div class="foot"><span class="qnote"></span><button type="button" class="btn line" id="q-cancel">탈퇴 신청 취소</button></div>'
       : '<p class="hint">탈퇴를 신청하면 사무국에서 확인한 뒤 처리합니다. 처리되면 로그인과 회원명부에서 빠지며, 그동안의 회비 기록은 협의회 장부에 남습니다.</p><div class="foot"><span class="qnote"></span><button type="button" class="btn line" id="q-open">탈퇴 신청</button></div>') + '</div>';
     if (!A) return '';
-    return '<div class="admin-box quit-box"><h4>탈퇴 처리</h4>' + (m.quit ? '<p class="hint"><span class="chip warn">탈퇴 신청</span> ' + esc(qAt(m.quit)) + (qWhy(m.quit) ? ' · 사유: ' + esc(qWhy(m.quit)) : '') + '</p>' : '<p class="hint">탈퇴 신청이 없는 회원입니다. 본인 의사를 확인한 경우에만 처리해 주세요.</p>')
+    return '<div class="admin-box quit-box' + (ownOnly('roster') ? ' own' : '') + '"><h4>탈퇴 처리</h4>' + (m.quit ? '<p class="hint"><span class="chip warn">탈퇴 신청</span> ' + esc(qAt(m.quit)) + (qWhy(m.quit) ? ' · 사유: ' + esc(qWhy(m.quit)) : '') + '</p>' : '<p class="hint">탈퇴 신청이 없는 회원입니다. 본인 의사를 확인한 경우에만 처리해 주세요.</p>')
       + '<div class="foot"><span class="qnote"></span><button type="button" class="btn line" id="q-do" style="color:#b42318;border-color:#f1b8b1">탈퇴 처리</button></div></div>';
   }
   function wireQuit(m, A){
@@ -3328,7 +3503,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     if (qd) qd.addEventListener('click', () => {
       box.querySelector('.foot').innerHTML = '<span class="qnote">' + esc(m.name) + ' 님을 탈퇴 처리할까요? 로그인·회원명부에서 빠지고 회비 기록은 남습니다.</span><button type="button" class="btn line" id="q-no">아니오</button><button type="button" class="btn" id="q-yes" style="background:#b42318">예, 탈퇴 처리</button>';
       box.querySelector('#q-no').addEventListener('click', () => showCard(m, false));
-      box.querySelector('#q-yes').addEventListener('click', function(){ this.disabled = true; call({ action:'quit', row:m.row }).then(r => { this.disabled = false; done(r, m.name + ' 님을 탈퇴 처리했습니다. (입회신청 관리 › 이전 회원에서 복구 가능)'); }); });
+      box.querySelector('#q-yes').addEventListener('click', () => { closeV(); save({ action:'quit', row:m.row }, m.name + ' 님을 탈퇴 처리했습니다. (입회신청 관리 › 이전 회원에서 복구 가능)'); });
     });
   }
   function showCard(m, editing){
@@ -3343,11 +3518,11 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     openV(top(esc(m.name) + ' <span style="font-size:15px;color:var(--muted);font-weight:500">' + esc(m.position) + '</span>', esc(m.company))
       + '<div class="bcard"><div class="bc-l"><div class="img" id="mv-card">' + (m.card ? '' : '명함이 등록되지 않았습니다') + '</div></div>'
       + '<div class="bc-r">' + info + '</div></div>'
-      + (A ? '<div class="admin-box"><h4>회원 설정</h4><div class="grid">'
+      + (A ? '<div class="admin-box' + (ownOnly('roster') ? ' own' : '') + '" title="' + esc(ownTip('roster')) + '"><h4>회원 설정</h4><div class="grid">'
         + '<label>협의회 직책<select class="ein" id="ms-title"><option value="">일반회원</option>' + TITLES.map(t => '<option' + (m.title === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label>'
         + '<label class="ck"><input type="checkbox" id="ms-golf"' + (m.golf ? ' checked' : '') + '> 골프회원</label>'
         + '<label style="grid-column:1/-1">입금자명 <small style="font-weight:500;color:#6b746e">— 통장에 회원명·회사명이 아닌 다른 이름(예: 대표 이름)으로 입금될 때 적어 주세요. 쉼표로 여러 개. 회비 자동 정산에 씁니다.</small><input class="ein" id="ms-payer" value="' + esc(m.payer || '') + '" placeholder="예: 김대표, 강남건영"></label>'
-        + '</div>' + (adm() ? '<h4 class="perm-h">페이지별 편집 권한 <small style="font-weight:500;color:#6b746e">— 보기는 누구나, 체크한 페이지만 등록·수정·삭제 (총괄관리자만 지정)</small></h4><div class="perm-grid">'
+        + '</div>' + (adm() ? '<h4 class="perm-h own">페이지별 편집 권한 <small style="font-weight:500;color:#6b746e">— 보기는 누구나, 체크한 페이지만 등록·수정·삭제 (총괄관리자만 지정)</small></h4><div class="perm-grid">'
         + PERMS.map(p => '<label title="' + p[1] + ': ' + p[2] + '"><input type="checkbox" class="ms-perm" value="' + p[0] + '"' + (permArr(m.perm).indexOf(p[0]) >= 0 ? ' checked' : '') + '><span><b>' + p[1] + '</b><small>' + p[2] + '</small></span></label>').join('')
         + '</div>' : '') + '<div class="foot"><span class="note"></span><button type="button" class="btn" id="ms-save">저장</button></div></div>' : '') + quitBox(m, A));
     const cz = mv.querySelector('#mv-card');
@@ -3358,12 +3533,8 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       const fields = {}; $$('.ce [data-f]', mv).forEach(i => fields[i.getAttribute('data-f')] = i.value.trim());
       if (!fields.name || !fields.company) return note('회원명과 회사명은 비울 수 없습니다.');
       if (fields.web && !/^https?:\/\//i.test(fields.web)) fields.web = 'http://' + fields.web;
-      cs.disabled = true; note('저장하는 중…');
-      call(SELF ? { action:'myUpdate', fields } : { action:'update', row:m.row, fields }).then(r => {
-        if (!r.ok) { cs.disabled = false; return note(r.error); }
-        Object.assign(m, fields); const ap2 = findApp(m.row); if (ap2) Object.assign(ap2, fields); if (SELF && D.myApp) Object.assign(D.myApp, fields);
-        showCard(m, false); flash('저장했습니다. 입회신청서와 회원명부에 함께 반영됩니다.'); load(true);
-      });
+      save(SELF ? { action:'myUpdate', fields } : { action:'update', row:m.row, fields }, '저장했습니다. 입회신청서와 회원명부에 함께 반영됩니다.');
+      showCard(findMem(m.row) || m, false);
     });
     if (m.card) loadFile({ kind:'card', row:m.row }, cz);
     if (canUp(m, 'card')) {
@@ -3372,11 +3543,10 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       wireDrop(cz, mv.querySelector('.card-up input'), f => doUp(m, 'card', f, cz));
     }
     if (A) mv.querySelector('#ms-save').addEventListener('click', function(){
-      const b = this; b.disabled = true; note('저장하는 중…');
       const pl = $$('.ms-perm', mv).filter(x => x.checked).map(x => x.value);
       const pay = mv.querySelector('#ms-payer') ? mv.querySelector('#ms-payer').value.trim() : undefined;
-      call({ action:'setMember', row:m.row, title: mv.querySelector('#ms-title').value, golf: mv.querySelector('#ms-golf').checked, perms: adm() ? pl : undefined, payer: pay })
-        .then(r => { b.disabled = false; if (!r.ok) return note(r.error); m.perm = pl.join(','); if (pay !== undefined) m.payer = pay; note('저장했습니다. 그 회원 화면에는 다시 불러올 때 반영됩니다.'); load(true); });
+      save({ action:'setMember', row:m.row, title: mv.querySelector('#ms-title').value, golf: mv.querySelector('#ms-golf').checked, perms: adm() ? pl : undefined, payer: pay }, m.name + ' 님 설정을 저장했습니다. 그 회원 화면에는 다시 불러올 때 반영됩니다.');
+      showCard(findMem(m.row) || m, false);
     });
   }
   function docBtn(o, k, label){ return '<button type="button" class="doc" data-doc="' + k + '"' + (o[k] ? '' : ' disabled') + '># 첨부 : ' + label + (o[k] ? ' 보기' : ' 없음') + '</button>'; }
@@ -3438,17 +3608,13 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     if (sv) sv.addEventListener('click', () => {
       const fields = {}; $$('[data-f]', mv).forEach(i => fields[i.getAttribute('data-f')] = i.value.trim());
       if (!fields.name || !fields.company) return note('회원명과 회사명은 비울 수 없습니다.');
-      sv.disabled = true; note('저장하는 중…');
-      call(SELF ? { action:'myUpdate', fields } : { action:'update', row:o.row, fields }).then(r => { if (!r.ok) { sv.disabled = false; return note(r.error); } Object.assign(o, fields); const mm = findMem(o.row); if (mm) Object.assign(mm, fields); showApp(o, false); load(true); });
+      save(SELF ? { action:'myUpdate', fields } : { action:'update', row:o.row, fields }, '저장했습니다. 입회신청서와 회원명부에 함께 반영됩니다.');
+      showApp(findApp(o.row) || (SELF && D.myApp) || o, false);
     });
     $$('[data-st]', mv).forEach(x => x.addEventListener('click', () => { x.disabled = true; setStatus(o, x.getAttribute('data-st')).then(ok => { if (ok) closeV(); else x.disabled = false; }); }));
   }
   function setStatus(o, st){
-    return call({ action:'status', row:o.row, status:st }).then(r => {
-      if (!r.ok) { alertBox(r.error); return false; }
-      flash(st === '정회원' ? o.name + ' 님을 정회원으로 승인했습니다. 회원명부에 등록되었습니다.' : st === '반려' ? '반려했습니다.' : '접수 상태로 되돌렸습니다.');
-      load(true); return true;
-    });
+    return save({ action:'status', row:o.row, status:st }, st === '정회원' ? o.name + ' 님을 정회원으로 승인했습니다. 회원명부에 등록되었습니다.' : st === '반려' ? '반려했습니다.' : '접수 상태로 되돌렸습니다.').then(r => !!(r && r.ok));
   }
   let flashT;
   function flash(t, ms){ let f = document.getElementById('yceo-flash'); if (!f) { f = document.createElement('div'); f.id = 'yceo-flash'; document.body.appendChild(f); } f.textContent = t; f.hidden = false; clearTimeout(flashT); flashT = setTimeout(() => f.hidden = true, ms || Math.min(15000, 3500 + String(t || '').length * 40)); }   /* 2026-12-28 긴 안내는 더 오래 */
@@ -3475,23 +3641,25 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
           + '<div class="g-add" id="g-form"' + (formOpen ? '' : ' hidden') + '><input class="ein" id="g-name" maxlength="20" placeholder="이름 (예: 홍길동)"><input class="ein" id="g-pos" maxlength="40" placeholder="직함 (예: 여주시장)"><button type="button" class="btn" id="g-save">추가</button></div>'
           + '<span class="note"></span></div>' : '') + '</section>' : '';
     openV(top(esc(title) + ' 응답 현황', '회원 이름 가나다순' + (gs.length ? ' · 외부인사 직급순 · 참석 회원 ' + yN + '명 + 외부인사 ' + gs.length + '명 = 총 ' + (yN + gs.length) + '명' : '')) + '<div class="rl">' + G.map(col).join('') + gsec + '</div>');
-    const reopen = keep => load(true).then(() => { if (!mv.hidden) { showList(key, st, title, keep); const n = mv.querySelector('#g-name'); if (keep && n) n.focus(); } });
+    const reopen = keep => { if (mv.hidden || !mv.querySelector('.rl')) return; showList(key, st, title, keep); const n = mv.querySelector('#g-name'); if (keep && n) n.focus(); };
+    const redo = () => { const f = mv.querySelector('#g-form'), n = mv.querySelector('#g-name'), p = mv.querySelector('#g-pos'), v = n ? [n.value, p.value] : null; reopen(!!(f && !f.hidden)); if (v && mv.querySelector('#g-name')) { mv.querySelector('#g-name').value = v[0]; mv.querySelector('#g-pos').value = v[1]; } };
     const go = mv.querySelector('#g-open');
     if (go) go.addEventListener('click', () => { const f = mv.querySelector('#g-form'); f.hidden = !f.hidden; if (!f.hidden) mv.querySelector('#g-name').focus(); });
     const gsv = mv.querySelector('#g-save');
     if (gsv) {
-      const save = () => {
+      const addG = () => {
         const nm = mv.querySelector('#g-name').value.trim(), ps = mv.querySelector('#g-pos').value.trim();
         if (!nm) return note('이름을 입력해 주세요.');
-        gsv.disabled = true; note('추가하는 중…');
-        call({ action:'guestAdd', key:mk, name:nm, pos:ps }).then(r => { gsv.disabled = false; if (!r.ok) return note(r.error); flash(nm + (ps ? ' ' + ps : '') + ' 님을 참석 명단에 넣었습니다.'); reopen(true); });
+        if (gs.some(g => g.name === nm && (g.pos || '') === ps)) return note('이미 명단에 있습니다.');
+        save({ action:'guestAdd', key:mk, name:nm, pos:ps }, nm + (ps ? ' ' + ps : '') + ' 님을 참석 명단에 넣었습니다.', { done: redo }); reopen(true);
       };
-      gsv.addEventListener('click', save);
-      ['#g-name','#g-pos'].forEach(x => mv.querySelector(x).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save(); } }));
+      gsv.addEventListener('click', addG);
+      ['#g-name','#g-pos'].forEach(x => mv.querySelector(x).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addG(); } }));
     }
     $$('[data-gx]', mv).forEach(b => b.addEventListener('click', () => {
       if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '정말 삭제'; return; }
-      b.disabled = true; call({ action:'guestDel', key:mk, id:b.dataset.gx }).then(r => { if (!r.ok) { b.disabled = false; return flash(r.error); } flash('외부인사를 명단에서 뺐습니다.'); reopen(false); });
+      if (isTmp(b.dataset.gx)) return flash('방금 추가한 분은 저장이 끝난 뒤(몇 초) 삭제할 수 있습니다.');
+      save({ action:'guestDel', key:mk, id:b.dataset.gx }, '외부인사를 명단에서 뺐습니다.'); reopen(false);
     }));
   }
   /* 게시판 */
@@ -3514,18 +3682,16 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   function wirePost(p, ex){
     const key = (ex ? 'x' : 'p') + p.id;
     if (!viewedP.has(key)) { viewedP.add(key);
-      call({ action:'postView', ex:!!ex, id:p.id }).then(r => { if (!r || !r.ok || r.views == null) return; p.views = r.views; keepD();
+      (isTmp(p.id) ? idle() : Promise.resolve()).then(() => call({ action:'postView', ex:!!ex, id:real(p.id) })).then(r => { if (!r || !r.ok || r.views == null) return; p.views = r.views; keepD();
         const v = mv.querySelector('#p-vw'); if (v) v.textContent = r.views;
         document.querySelectorAll('[data-' + (ex ? 'xpost' : 'post') + ']').forEach(b => { if (b.getAttribute('data-' + (ex ? 'xpost' : 'post')) === p.id) { const e = b.querySelector('.pv em'); if (e) e.textContent = r.views; } }); }); }
-    const again = (r, msg) => { const go = () => { flash(msg); const np = ((ex ? D.execPosts : D.posts) || []).find(x => x.id === p.id); if (!np) return closeV(); showPost(np, ex); const c = mv.querySelector('#p-cmts'); if (c) c.scrollIntoView({ block:'end' }); };
-      if (r.data && r.data.ok) { gotData(r); go(); } else load(true).then(go); };
+    const again = () => { const np = ((ex ? D.execPosts : D.posts) || []).find(x => x.id === real(p.id)); if (!np) return closeV(); showPost(np, ex); const c = mv.querySelector('#p-cmts'); if (c) c.scrollIntoView({ block:'end' }); };
     const cg = mv.querySelector('#cm-go'), cb = mv.querySelector('#cm-b');
     if (cg) cg.addEventListener('click', () => { const t = cb.value.trim(); if (!t) { cb.focus(); return note('댓글 내용을 입력해 주세요.'); }
-      cg.disabled = true; note('등록하는 중…');
-      call({ action:'cmtAdd', ex:!!ex, post:p.id, body:t, withData:1 }).then(r => { if (!r.ok) { cg.disabled = false; return note(r.error || '등록하지 못했습니다.'); } again(r, '댓글을 등록했습니다.'); }); });
+      save({ action:'cmtAdd', ex:!!ex, post:p.id, body:t }, '댓글을 등록했습니다.'); again(); });
     $$('[data-cdel]', mv).forEach(b => b.addEventListener('click', () => {
       if (!b.getAttribute('data-sure')) { b.setAttribute('data-sure', '1'); b.textContent = '정말 삭제'; return; }
-      b.disabled = true; call({ action:'cmtDel', id:b.getAttribute('data-cdel'), withData:1 }).then(r => { if (!r.ok) { b.disabled = false; return note(r.error || '삭제하지 못했습니다.'); } again(r, '댓글을 삭제했습니다.'); }); }));
+      save({ action:'cmtDel', id:b.getAttribute('data-cdel') }, '댓글을 삭제했습니다.'); again(); }));
   }
   function showPost(p, ex){
     if (!p) return;
@@ -3542,7 +3708,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     $$('[data-pf]', mv).forEach(x => x.addEventListener('click', () => { const f = oth[+x.getAttribute('data-pf')]; openV(top('📎 ' + esc(f.name)) + '<div class="viewer" id="mv-view"></div>'); loadFile({ kind:FK, id:f.id }, mv.querySelector('#mv-view')); }));
     const del = mv.querySelector('[data-pdel]');
     if (del) del.addEventListener('click', () => {
-      if (del.getAttribute('data-sure')) { del.disabled = true; call({ action: ex ? 'execDel' : 'postDel', id:p.id }).then(r => { if (!r.ok) { del.disabled = false; return note(r.error); } closeV(); flash('글을 삭제했습니다.'); load(true); }); }
+      if (del.getAttribute('data-sure')) { closeV(); save({ action: ex ? 'execDel' : 'postDel', id:p.id }, '글을 삭제했습니다.'); }
       else { del.setAttribute('data-sure', '1'); del.textContent = '정말 삭제'; note('한 번 더 누르면 삭제됩니다.'); }
     });
     const pe = mv.querySelector('[data-pedit]'); if (pe) pe.addEventListener('click', () => editPost(p, ex));
@@ -3559,7 +3725,8 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     mv.querySelector('#pk').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { keep.splice(+b.getAttribute('data-rm'), 1); drawKeep(); } });
     mv.querySelector('#ps').addEventListener('click', function(){
       const t = mv.querySelector('#pt').value.trim(); if (!t) return note('제목을 입력해 주세요.');
-      const b = this; b.disabled = true; note('올리는 중…');
+      const b = this; if (!mv.querySelector('#pa').files.length) { const body = mv.querySelector('#pb').value; closeV(); save({ action: ex ? 'execSave' : 'postSave', id: p ? p.id : '', title:t, body, keep, files:[] }, p ? '수정했습니다.' : '글을 올렸습니다.'); return; }
+      b.disabled = true; note('올리는 중…');
       Promise.all([].slice.call(mv.querySelector('#pa').files).map(readFile))
         .then(files => call({ action: ex ? 'execSave' : 'postSave', id: p ? p.id : '', title:t, body: mv.querySelector('#pb').value, keep, files }))
         .then(r => { if (!r.ok) { b.disabled = false; return note(r.error); } closeV(); flash(p ? '수정했습니다.' : '글을 올렸습니다.'); load(true); })
@@ -3602,7 +3769,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       m.style.color = 'var(--muted)'; m.textContent = '확인하는 중…';
       call({ action:'login', phone:ph, pw, withData:true }).then(r => {
         m.style.color = ''; if (!r.ok) { m.textContent = r.error || '로그인하지 못했습니다.'; return; }
-        tok = r.token; role = r.role; ss.set('yceo_tok', tok); ss.set('yceo_role', role); if (onRole) onRole(role, tok); if (r.data && r.data.ok) { D = r.data; role = D.role || role; ss.set('yceo_role', role); keepD(); render(); } else load();
+        tok = r.token; role = r.role; ss.set('yceo_tok', tok); ss.set('yceo_role', role); if (onRole) onRole(role, tok); if (r.data && r.data.ok) { delete r.data.__n; D = r.data; role = D.role || role; ss.set('yceo_role', role); keepD(); if (onRole) onRole(role, tok, permsX()); render(); } else load();
       });
     };
     $('#m-go').addEventListener('click', go);
@@ -3614,7 +3781,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   function pwChange(forced){
     $('#m-tabs').innerHTML = '';
     $('#m-who').innerHTML = '<span class="chip role">' + (D.me.row ? '회원' : '관리자') + '</span> <span>' + esc(D.me.name || '') + ' 님</span> <button type="button" class="btn ghost" id="m-out">로그아웃</button>';
-    $('#m-out').addEventListener('click', () => logout());
+    $('#m-out').addEventListener('click', () => askOut());
     $('#m-main').innerHTML = '<div class="gate pwc"><h2>' + (D.me.row ? '' : '관리자 ') + '비밀번호 변경</h2>'
       + '<p>' + (forced === 'temp' ? '관리자가 발급한 <b>임시 비밀번호</b>로 로그인하셨습니다.<br>새 비밀번호를 정해야 회원 화면을 이용할 수 있습니다.' : forced ? '지금은 처음 비밀번호(00000000)를 쓰고 계십니다.<br>본인만 아는 비밀번호로 바꿔 주세요.' : (D.me.row ? '지금 비밀번호를 확인한 뒤 새 비밀번호로 바꿉니다.' : '관리자 로그인(휴대폰 칸 비우고 입력)에 쓰는 비밀번호를 바꿉니다.<br>바꾼 뒤에는 새 비밀번호로만 관리자 로그인이 됩니다.')) + '</p>'
       + '<input class="m-inp" id="pc-old" type="password" autocomplete="current-password" placeholder="지금 비밀번호' + (forced === 'temp' ? ' (임시 비밀번호)' : forced ? ' (처음 비밀번호)' : '') + '">'
@@ -3685,8 +3852,8 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     const T = tabsDef(); if (!T.some(x => x[0] === tab)) tab = T[0][0];
     const pend = (D.apps || []).filter(a => a.status === '접수').length;
     $('#m-who').innerHTML = whoChips() + ' <span>' + esc(D.me.name || '') + ' 님' + (adm() ? ' · 모든 내용을 수정할 수 있습니다' : '') + '</span>' + (DEMO ? ' <span>· 예시 화면</span>' : '') + pwBtn() + ' <button type="button" class="btn ghost" id="m-out">로그아웃</button>';
-    $('#m-out').addEventListener('click', () => logout()); bindPwBtn();
-    $('#m-tabs').innerHTML = '<button type="button" class="m-tab m-home" data-area="" title="모임 선택으로">◀ ' + (area === 'golf' ? '골프모임' : '정기모임') + '</button>' + T.map(x => (x[0] === 'dues' ? '<span class="m-tabwrap">' : '') + '<button type="button" class="m-tab" role="tab" data-tab="' + x[0] + '" aria-selected="' + (x[0] === tab) + '"' + (x[0] === 'dues' ? ' aria-haspopup="true"' : '') + '>' + x[1]
+    $('#m-out').addEventListener('click', () => askOut()); bindPwBtn();
+    $('#m-tabs').innerHTML = '<button type="button" class="m-tab m-home" data-area="" title="모임 선택으로">◀ ' + (area === 'golf' ? '골프모임' : '정기모임') + '</button>' + T.map(x => (x[0] === 'dues' ? '<span class="m-tabwrap">' : '') + '<button type="button" class="m-tab' + (TABK[x[0]] && ownOnly(TABK[x[0]]) ? ' own' : '') + '" role="tab"' + (adm() && TABK[x[0]] ? ' title="' + esc(ownTip(TABK[x[0]])) + '"' : '') + ' data-tab="' + x[0] + '" aria-selected="' + (x[0] === tab) + '"' + (x[0] === 'dues' ? ' aria-haspopup="true"' : '') + '>' + x[1]
       + (x[0] === 'apply' && pend ? '<span class="cnt">' + pend + '</span>' : x[0] === 'inq' && inqN() ? '<span class="cnt">' + inqN() + '</span>' : x[0] !== tab && newIn(x[0]) ? '<span class="dot"></span>' : '') + '</button>'
       + (x[0] === 'dues' ? '<div class="m-sub" role="menu">' + DSEC.map(d => '<button type="button" role="menuitem" data-dsec="' + d[0] + '"' + (tab === 'dues' && duesSec === d[0] && duesView !== 'hist' ? ' class="on"' : '') + '>' + d[1] + '</button>').join('') + '</div></span>' : '')).join('');
     $$('#m-tabs [data-dsec]').forEach(b => b.addEventListener('click', () => goDsec(b.getAttribute('data-dsec'))));
@@ -3695,6 +3862,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     const V = { board:vBoard, exec:vExec, roster:vRoster, dues:vDues, meet:vMeet, civic:vCivic, golf:vGolf, golfdues:vGolfDues, golfmem:vGolfMem, apply:vApply, inq:vInq }[tab];
     $('#m-main').innerHTML = (DEMO ? '<div class="demo">예시 화면입니다. 구글 시트(ENDPOINT)를 연결하면 실제 데이터가 보입니다.</div>' : '') + pwNudge() + V();
     { const b2 = $('#m-pw2'); if (b2) b2.addEventListener('click', () => { pwMode = true; render(); }); }
+    markOwn();
     $$('[data-mfid]').forEach(v => loadFile({ kind:'meet', id: v.getAttribute('data-mfid') }, v));
   }
   /* 첫 화면: 정기모임 / 골프모임 두 원 */
@@ -3708,7 +3876,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     const md = d => { if (!d) return '예정된 일정 없음'; const p = String(d).split('-'); return '다음 모임 ' + (+p[1]) + '월 ' + (+p[2]) + '일'; };
     const pend = (can('apply') ? (D.apps || []).filter(a => a.status === '접수').length : 0) + (can('inq') ? inqN() : 0);
     $('#m-who').innerHTML = whoChips() + ' <span>' + esc(D.me.name || '') + ' 님, 어느 모임으로 갈까요?</span>' + (DEMO ? ' <span>· 예시 화면</span>' : '') + pwBtn() + ' <button type="button" class="btn ghost" id="m-out">로그아웃</button>';
-    $('#m-out').addEventListener('click', () => logout()); bindPwBtn();
+    $('#m-out').addEventListener('click', () => askOut()); bindPwBtn();
     $('#m-tabs').innerHTML = '';
     $('#m-main').innerHTML = (DEMO ? '<div class="demo">예시 화면입니다. 구글 시트(ENDPOINT)를 연결하면 실제 데이터가 보입니다.</div>' : '') + pwNudge()
       + '<div class="hub">'
@@ -4136,7 +4304,6 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       }
     }, t));
   }
-  let rsvpQ = Promise.resolve();
   /* 참석·불참·미정 음성 안내 (끄기 가능, 기기별 저장) */
   let sndOn = ls.get('yceo_snd', 1) !== 0;
   function say(nv, ev, txt){
@@ -4146,19 +4313,11 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'ko-KR'; u.rate = 1.05; const v = speechSynthesis.getVoices().find(x => /^ko/i.test(x.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {}
   }
   function rsvpNow(ev, nv){
-    const me = D.me || {}, list = D.rsvps || (D.rsvps = []);
-    const mineOf = () => list.find(r => r.event === ev && r.row === me.row);
-    const old = mineOf(), prev = old ? Object.assign({}, old) : null;
-    if (nv) { if (old) old.status = nv; else { const m = (D.members || []).find(o => String(o.row) === String(me.row)) || {}; list.push({ event:ev, row:me.row, name:me.name || m.name || '', company:m.company || '', status:nv }); } }
-    else if (old) list.splice(list.indexOf(old), 1);
-    render(); flash('저장 중…'); say(nv, ev); if (nv === 'yes' && /^m:/.test(ev)) setTimeout(yceoBurst, 50);
-    rsvpQ = rsvpQ.then(() => call({ action:'rsvp', event:ev, status:nv })).then(r => {
-      if (r && r.ok) { keepD(); flash(nv ? '저장됐어요 ✓' : '선택을 취소했어요 ✓'); return; }
-      const cur = mineOf(); if (cur) list.splice(list.indexOf(cur), 1); if (prev) list.push(prev);
-      render(); flash((r && r.error) || '저장하지 못했습니다. 다시 눌러 주세요.');
-    });
+    if (!D.me || !D.me.row) return flash('관리자 계정은 참석 응답을 할 수 없습니다. 본인 회원 계정으로 로그인해 주세요.');
+    save({ action:'rsvp', event:ev, status:nv }, nv ? '저장됐어요 ✓' : '선택을 취소했어요 ✓');
+    say(nv, ev); if (nv === 'yes' && /^m:/.test(ev)) setTimeout(yceoBurst, 50);
   }
-  const run = (btn, body, ok) => { btn.disabled = true; return call(Object.assign({ withData:1 }, body)).then(r => { btn.disabled = false; if (!r.ok) { flash(r.error); return; } if (ok) flash(ok); gotData(r); }); };
+  const run = (btn, body, ok) => { if (quick(body)) return save(body, ok, { skip: body.action === 'dues' ? body.row : '' }); btn.disabled = true; return call(Object.assign({ withData:1 }, body)).then(r => { btn.disabled = false; if (!r.ok) { flash(r.error); return; } if (ok) flash(ok); gotData(r); }); };
   const findApp = r => (D.apps || []).find(o => String(o.row) === String(r));
   const findMem = r => (D.members || []).find(o => String(o.row) === String(r));
   /* 계산서 신청 체크박스 (회원: 본인 / 관리자: 해당 회원) */
@@ -4166,18 +4325,16 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     const x = e.target; if (!x || !x.dataset || !x.dataset.invck) return;
     const me = x.dataset.invck === 'me', body = me ? { action:'invReq', year:duesYear, req:x.checked } : { action:'invSet', year:duesYear, row:+x.dataset.invck, req:x.checked };
     if (!me && !can('dues')) return;
-    x.disabled = true;
-    call(Object.assign({ withData:1 }, body)).then(r => { x.disabled = false; if (!r.ok) { x.checked = !x.checked; return flash(r.error); } flash(x.checked ? '계산서 발급을 신청했습니다.' : '계산서 신청을 취소했습니다.'); gotData(r); });
+    save(body, x.checked ? '계산서 발급을 신청했습니다.' : '계산서 신청을 취소했습니다.');
   });
   /* 계산서 발행일 입력 → 발급완료 (지우면 발급 표시 삭제) */
   root.addEventListener('change', e => {
     const x = e.target; if (!x || !x.dataset || !x.dataset.invd || !can('dues') || window.matchMedia('(max-width:900px)').matches) return;   // 발행일 기재는 PC에서만
     const o = { action:'invSet', year:duesYear, row:+x.dataset.invd }; o[x.dataset.k] = !!x.value; if (x.value) o.date = x.value;
-    x.disabled = true;
     /* 1차 발급일을 넣으면 신청일도 1차 발급일로 맞춤 → 발급일을 입금일 등 앞 날짜로 넣어도 '잔액 신청'으로 잘못 보이지 않음 (2026-12-14) */
     const rr = +x.dataset.invd, sync = x.dataset.k === 'h1' && !!x.value && !!invOf(rr).req;
-    (sync ? call(o).then(r => r.ok ? call({ action:'invSet', year:duesYear, row:rr, req:false }) : r).then(r => r.ok ? call({ withData:1, action:'invSet', year:duesYear, row:rr, req:true, date:x.value }) : r)
-          : call(Object.assign({ withData:1 }, o))).then(r => { x.disabled = false; if (!r.ok) return flash(r.error); flash(x.value ? (x.dataset.k === 'h2' ? '2차 ' : '') + '발행일을 저장했습니다 (발급완료).' : '발행일을 지웠습니다.'); gotData(r); });
+    save(sync ? [o, { action:'invSet', year:duesYear, row:rr, req:false }, { action:'invSet', year:duesYear, row:rr, req:true, date:x.value }] : o,
+      x.value ? (x.dataset.k === 'h2' ? '2차 ' : '') + '발행일을 저장했습니다 (발급완료).' : '발행일을 지웠습니다.');
   });
   let qT;
   /* 금액 칸: 입력하면 1,000 단위 쉼표 자동 */
@@ -4263,9 +4420,8 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     if (d.invedit) { const k = d.k === 'h2' ? 'h2' : 'h1', h = invOf(+d.invedit)[k] || ''; if (window.matchMedia('(max-width:900px)').matches) return flash('계산서 ' + (k === 'h2' ? '2차 ' : '') + '발급일: ' + (h || '없음') + ' (입력·수정은 PC에서)'); b.outerHTML = '<input type="date" class="ein ivdt" data-invd="' + d.invedit + '" data-k="' + k + '" value="' + esc(h) + '" title="' + (k === 'h2' ? '2차 발급일을 넣으면 2차 발급완료로 바뀝니다. ' : '') + '날짜를 지우면 발급완료가 취소됩니다">'; return; }
     if (d.inv2x) {
       if (!b.dataset.sure2) { b.dataset.sure2 = '1'; b.textContent = '신청 취소?'; return; }
-      const r = +d.inv2x, h = invOf(r).h1; b.disabled = true;
-      return call({ action:'invSet', year:duesYear, row:r, req:false }).then(x => x.ok ? call({ withData:1, action:'invSet', year:duesYear, row:r, req:true, date:h }) : x)
-        .then(x => { b.disabled = false; if (!x.ok) return flash(x.error); flash('잔액 계산서 신청을 취소했습니다.'); gotData(x); });
+      const r = +d.inv2x, h = invOf(r).h1;
+      return save([{ action:'invSet', year:duesYear, row:r, req:false }, { action:'invSet', year:duesYear, row:r, req:true, date:h }], '잔액 계산서 신청을 취소했습니다.');
     }
     if (d.invset) {
       if (d.k === 'req' && d.v === '0' && !b.dataset.sure2) { b.dataset.sure2 = '1'; b.textContent = '취소?'; return; }
@@ -4297,22 +4453,18 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     if (d.bkwhook) { if (!can('dues')) return flash('회비내역 권한이 필요합니다.');
       const x = (D.bank || []).find(z => z.id === d.bkwhook), sel = $('#bw-' + d.bkwhook), v = sel ? sel.value : '', ext = v === 'ext', m = !ext && (D.members || []).find(z => String(z.row) === v);
       if (!x || (!m && !ext)) return flash('회원을 골라 주세요.');
-      const lab = b.textContent, who = String(x.who || x.desc || '').trim(), pays = m ? String(m.payer || '').split(/[,，]/).map(z => z.trim()).filter(Boolean) : [];
+      const who = String(x.who || x.desc || '').trim(), pays = m ? String(m.payer || '').split(/[,，]/).map(z => z.trim()).filter(Boolean) : [];
       const addPay = m && who && !bkMem(x) && pays.indexOf(who) < 0; if (addPay) pays.push(who);
-      const fail = e => { b.disabled = false; b.textContent = lab; flash(e.message || '저장하지 못했습니다.'); };
       const payMsg = addPay ? m.name + ' 님 입금자명에 "' + who + '"을(를) 등록했습니다(다음부터 자동). ' : '';
-      b.disabled = true; b.textContent = '저장 중…';
-      const savePay = addPay ? call({ action:'setPayer', row:+m.row, payer:pays.join(', ') }).then(r => { if (!r.ok) throw new Error(r.error || '입금자명을 저장하지 못했습니다.'); }) : Promise.resolve();
+      const pj = addPay ? [{ action:'setPayer', row:+m.row, payer:pays.join(', ') }] : [];
       if (x.cat !== '회비') {
-        const z0 = sponAutoPlan([x], ext ? 'ext' : m).list[0]; if (!z0) { b.disabled = false; b.textContent = lab; return flash('이미 ' + x.cat + ' 내역에 있습니다.'); }
-        return savePay.then(() => call({ action:'sponAdd', item:z0.item, withData:1 })).then(r => { if (!r.ok) throw new Error(r.error || '등록하지 못했습니다.'); gotData(r);
-          flash(payMsg + (m ? m.name : who) + ' ' + won(x.inn) + '원을 ' + (x.cat === '성금기탁' ? '성금기탁' : '찬조') + ' 내역에 등록했습니다.'); }).catch(fail);
+        const z0 = sponAutoPlan([x], ext ? 'ext' : m).list[0]; if (!z0) return flash('이미 ' + x.cat + ' 내역에 있습니다.');
+        return save(pj.concat([{ action:'sponAdd', item:z0.item }]), payMsg + (m ? m.name : who) + ' ' + won(x.inn) + '원을 ' + (x.cat === '성금기탁' ? '성금기탁' : '찬조') + ' 내역에 등록했습니다.');
       }
       const ap = duesAutoPlan([x], m), p0 = ap.list[0];
-      return savePay.then(() => p0 ? call({ action:'dues', year:p0.year, row:+m.row, paid:p0.paid, date:p0.date, note:p0.note, full:p0.full, withData:1 }) : call({ action:'data' }).then(z => (z && z.ok === false ? z : { ok:true, data:z })))
-        .then(r => { if (!r.ok) throw new Error(r.error || '회비를 저장하지 못했습니다.'); if (r.data && r.data.ok) gotData(r); else load(true);
-          flash(payMsg + (p0 ? m.name + ' 님 ' + p0.year + '년 회비 ' + won(p0.paid) + '원' + (p0.paid >= D.fee || (p0.full && p0.paid > 0) ? ' 납부 완료' : ' 분납') : ap.skip.length ? '회비는 정산하지 않음: ' + ap.skip[0] : '')); })
-        .catch(fail);
+      if (p0) pj.push({ action:'dues', year:p0.year, row:+m.row, paid:p0.paid, date:p0.date, note:p0.note, full:p0.full });
+      const mg = payMsg + (p0 ? m.name + ' 님 ' + p0.year + '년 회비 ' + won(p0.paid) + '원' + (p0.paid >= D.fee || (p0.full && p0.paid > 0) ? ' 납부 완료' : ' 분납') : ap.skip.length ? '회비는 정산하지 않음: ' + ap.skip[0] : '');
+      return pj.length ? save(pj, mg) : (flash(mg || '바뀐 내용이 없습니다.'), render());
     }
     if (d.bkedit || d.bkcancel) { const bx = (D.bank || []).find(x => x.id === d.bkedit) || {}; if (d.bkedit && !can(bx.acct === 'golf' ? 'golfDues' : 'dues')) return flash('수정 권한이 없습니다.'); bkEdit = d.bkedit || ''; return render(); }
     if (d.bksave) {
@@ -4332,10 +4484,8 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
         jobs.push({ action:'dues', year:+u0.year, row:+u0.row, paid:np, date: np ? u0.date : '', note:un, full: !!u0.full && np > 0 }); um.push((mm ? mm.name + ' 님 ' : '') + u0.year + '년 회비에서 ' + won(bx.inn) + '원을 뺐습니다'); }
       if (p0) { jobs.push(nx.cat === '회비' ? { action:'dues', year:p0.year, row:+p0.m.row, paid:p0.paid, date:p0.date, note:p0.note, full:p0.full } : { action:'sponAdd', item:p0.item });
         um.push(nx.cat === '회비' ? p0.m.name + ' 님 ' + p0.year + '년 회비 ' + won(p0.paid) + '원' + (p0.paid >= D.fee || (p0.full && p0.paid > 0) ? ' 납부 완료' : ' 분납') : p0.m.name + ' ' + won(nx.inn) + '원을 ' + (nx.cat === '성금기탁' ? '성금기탁' : '찬조') + ' 내역에 등록했습니다'); }
-      jobs[jobs.length - 1].withData = 1; b.disabled = true;
-      return jobs.reduce((pr, j) => pr.then(() => call(j).then(r => { if (!r.ok) throw new Error(r.error || '저장하지 못했습니다.'); return r; })), Promise.resolve())
-        .then(r => { b.disabled = false; bkEdit = ''; gotData(r); flash('입출금 내역을 고쳤습니다. · ' + um.join(' · ')); })
-        .catch(e => { b.disabled = false; flash(e.message || '저장하지 못했습니다.'); load(true); });
+      bkEdit = '';
+      return save(jobs, '입출금 내역을 고쳤습니다. · ' + um.join(' · '));
     }
     if (d.gfedit || d.gfcancel) { if (!can('dues')) return flash('수정 권한이 없습니다.'); gfEdit = d.gfedit || ''; return render(); }
     if (d.gfsave) {
@@ -4347,8 +4497,8 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       const ni = { date:dt, year: /^\d{4}/.test(dt) ? +dt.slice(0,4) : gx.year, name:val('ge-name'), company:val('ge-co'), type:gt, goods:gd, amount:amt, memo:val('ge-memo') }, okm = (gx.kind === 'dona' ? '성금기탁' : '찬조') + ' 내역을 고쳤습니다.';
       gfEdit = '';
       /* 물품 정보(type·goods)는 서버 sponEdit 가 저장하지 않으므로, 물품 줄은 같은 내용으로 지우고 다시 넣음 (createdAt·kind 유지) */
-      if (gt === 'goods' || gx.type === 'goods') { b.disabled = true; const keep = {}; ['kind','row','createdAt'].forEach(k => { if (gx[k] !== undefined) keep[k] = gx[k]; });
-        return call({ action:'sponDel', id:d.gfsave }).then(r => { if (!r.ok) { b.disabled = false; flash(r.error); return; } return run(b, { action:'sponAdd', item:Object.assign(keep, ni) }, okm); }); }
+      if (gt === 'goods' || gx.type === 'goods') { const keep = {}; ['kind','row','createdAt'].forEach(k => { if (gx[k] !== undefined) keep[k] = gx[k]; });
+        return save([{ action:'sponDel', id:d.gfsave }, { action:'sponAdd', item:Object.assign(keep, ni) }], okm); }
       return run(b, { action:'sponEdit', id:d.gfsave, item:ni }, okm);
     }
     if (d.bkadd) {
@@ -4384,8 +4534,10 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       return mfQuick(d.mfdel, null, b);
     }
     if (d.msave) {
-      const k = d.msave, f = $('#mf-' + k).files[0], xs = Array.from((($('#mx-' + k) || {}).files) || []), st = $('#ms-' + k); b.disabled = true; st.textContent = f || xs.length ? '파일을 그림으로 바꿔 올리는 중… (몇 초 걸립니다)' : '저장하는 중…';
+      const k = d.msave, f = $('#mf-' + k).files[0], xs = Array.from((($('#mx-' + k) || {}).files) || []), st = $('#ms-' + k);
+      const f0 = f || xs.length; if (f0) { b.disabled = true; st.textContent = '파일을 그림으로 바꿔 올리는 중… (몇 초 걸립니다)'; }
       const keep = $$('[data-mkeep="' + k + '"]').filter(x => x.checked).map(x => x.value), pdel = !!(($('#mpdel-' + k) || {}).checked);
+      if (!f0) { const dv = val('md-' + k); return save({ action:'meetSave', key:k, date: !dv || dv === (($('#md-' + k) || {}).dataset || {}).base ? '' : dv, time:val('mt-' + k), place:val('mp-' + k), notes:$('#mn-' + k).value, files:[], keep, pdel }, '정기모임 정보를 저장했습니다.'); }
       return Promise.all([toImg(f)].concat(xs.map(toImg))).then(arr => call({ action:'meetSave', key:k, date: (v => !v || v === (($('#md-' + k) || {}).dataset || {}).base ? '' : v)(val('md-' + k)), time:val('mt-' + k), place:val('mp-' + k), notes:$('#mn-' + k).value, file: arr[0], files: arr.slice(1).map((x, i) => Object.assign(x, { label: xs[i].name.replace(/\.[^.]+$/, '') })), keep, pdel }))
         .then(r => { b.disabled = false; if (!r.ok) { st.textContent = r.error; return; } flash('정기모임 정보를 저장했습니다.'); load(true); })
         .catch(err => { b.disabled = false; st.textContent = err.message; });
