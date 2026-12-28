@@ -2665,11 +2665,11 @@ var DEFAULT_PW = '00000000', PW_RULE = /^[\x21-\x7E]{6,20}$/, PW_MSG = '비밀�
   function isOwner(){ return editRole === 'admin' && /^(0\.|demo:0:)/.test(String(editKey || '')); }
   function setRole(r, k, pm){
     editRole = r; editKey = k || null;
-    root.classList.toggle('yceo-ownpb', !!(pm && pm.__ownPhoto));
+    root.classList.toggle('yceo-ownpb', !!(pm && pm.__ownPhoto)); root.classList.toggle('yceo-prtpb', !!(pm && pm.__prtPhoto));
     root.classList.toggle('yceo-admin', r === 'admin');
     root.classList.toggle('yceo-photo', r === 'admin' || !!(r && pm && pm.photo));
     try { sessionStorage.setItem('yceo_perm', JSON.stringify(pm || {})); } catch(e) {}
-    if (!document.getElementById('yceo-photo-css')) { var cs = document.createElement('style'); cs.id = 'yceo-photo-css'; cs.textContent = '#yceo.yceo-photo #yceo-gal .y-adm-tools{display:flex}#yceo.yceo-photo #yceo-gal .y-x{display:inline-block}@media (max-width:900px),(pointer:coarse){#yceo-editbtn,#yceo-editbar{display:none!important}}#yceo-editbtn{background:#6d28d9!important;color:#fff!important}#yceo.yceo-admin .y-adm-tools .y-btn[data-adm="ntc"],#yceo.yceo-admin .y-adm-tools .y-btn[data-adm="sync"],#yceo.yceo-ownpb .y-adm-tools .y-btn[data-adm="gal"]{color:#6d28d9!important;border-color:#a78bfa!important;background:#f5f0ff!important}'; document.head.appendChild(cs); }
+    if (!document.getElementById('yceo-photo-css')) { var cs = document.createElement('style'); cs.id = 'yceo-photo-css'; cs.textContent = '#yceo.yceo-photo #yceo-gal .y-adm-tools{display:flex}#yceo.yceo-photo #yceo-gal .y-x{display:inline-block}@media (max-width:900px),(pointer:coarse){#yceo-editbtn,#yceo-editbar{display:none!important}}#yceo.yceo-prtpb .y-adm-tools .y-btn[data-adm="gal"]{color:#c2410c!important;border-color:#fb923c!important;background:#fff8f1!important}#yceo-editbtn{background:#6d28d9!important;color:#fff!important}#yceo.yceo-admin .y-adm-tools .y-btn[data-adm="ntc"],#yceo.yceo-admin .y-adm-tools .y-btn[data-adm="sync"],#yceo.yceo-ownpb .y-adm-tools .y-btn[data-adm="gal"]{color:#6d28d9!important;border-color:#a78bfa!important;background:#f5f0ff!important}'; document.head.appendChild(cs); }
     if (window.__yceoPB) window.__yceoPB.vis();
     if (isOwner()) {
       if (!editBtn) {
@@ -2767,25 +2767,36 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   const ownOnly = k => adm() && !partOf(k).length;
   const admMates = () => ((D && D.members) || []).filter(m => !m.mine && permArr(m.perm).indexOf('관리자') >= 0).map(m => m.name);
   const ownTip = k => { if (!adm()) return ''; const a = admMates(), p = k ? partOf(k).map(m => m.name) : [];
-    return p.length ? '권한 회원에게도 보임: ' + p.join(', ') : a.length ? '총괄관리자만 보임 (나, ' + a.join(', ') + ')' : '나만 보임'; };
-  const permsX = () => Object.assign({}, D && D.perms, { __ownPhoto: ownOnly('photo') });
+    return p.length ? '권한 회원까지 보임: ' + p.join(', ') : a.length ? '총괄관리자만 보임 (나, ' + a.join(', ') + ')' : '나만 보임'; };
+  /* 2026-12-28 색 구분(총괄관리자 화면만): own 보라 = 나(총괄관리자)만 / prt 주황 = 권한 회원·임원까지 / 원래 색 = 일반회원도 */
+  const ownCls = k => !adm() ? '' : ownOnly(k) ? ' own' : ' prt';
+  const tabCls = t => !adm() ? '' : t === 'perm' ? ' own' : t === 'exec' ? ' prt' : TABK[t] ? ownCls(TABK[t]) : '';
+  const tabTip = t => !adm() ? '' : t === 'perm' ? '총괄관리자만 보임' : t === 'exec' ? '임원·총괄관리자만 보임' : TABK[t] ? ownTip(TABK[t]) : '';
+  const permsX = () => Object.assign({}, D && D.perms, { __ownPhoto: ownOnly('photo'), __prtPhoto: adm() && !ownOnly('photo') });
   const TABK = { apply:'apply', inq:'inq' }, BOXK = { meet:'meet', dues:'dues', civic:'civic', golf:'golfSched', golfdues:'golfDues' };
   function markOwn(){
     if (!adm()) return;
-    const put = (els, k) => { const o = ownOnly(k), t = ownTip(k); els.forEach(x => { x.classList.toggle('own', o); if (!x.title) x.title = t; }); };
+    const put = (els, k) => { const o = ownOnly(k), t = ownTip(k); els.forEach(x => { x.classList.toggle('own', o); x.classList.toggle('prt', !o); if (!x.title) x.title = t; }); };
     if (TABK[tab]) put($$('#m-main .m-bar h2'), TABK[tab]);
+    if (tab === 'perm') $$('#m-main .m-bar h2').forEach(x => x.classList.add('own'));
+    if (tab === 'exec') $$('#m-main .m-bar h2').forEach(x => { x.classList.add('prt'); x.title = tabTip('exec'); });
     const bk = BOXK[tab];
     if (bk) { put($$('#m-main .admin-box, #m-main .bk-drop, #m-main .inv-adm'), bk); put($$('#m-main th').filter(x => /^(계산서|관리)$/.test(x.textContent)), bk); }
     if (tab === 'roster') { put($$('#m-main .legend span').filter(x => /신청서|비밀번호/.test(x.textContent)), 'roster'); put($$('#m-main .chip.pm'), 'roster'); put($$('#m-main .ico [data-app], #m-main .ico [data-pw]'), 'roster'); }
     const a = admMates();
-    $('#m-main').insertAdjacentHTML('afterbegin', '<div class="own-lg"><i></i><b>보라색</b> = ' + (a.length ? '총괄관리자만 보임 (나, ' + esc(a.join(', ')) + ')' : '나만 보임') + '<span>그 외 색 = 일반회원 또는 권한 회원에게도 보임</span></div>');
+    $('#m-main').insertAdjacentHTML('afterbegin', '<div class="own-lg"><i></i><b>보라색</b> = ' + (a.length ? '총괄관리자만 보임 (나, ' + esc(a.join(', ')) + ')' : '나만 보임') + '<i class="o"></i><b class="o">주황색</b><em>= 권한 받은 회원·임원까지 보임</em><i class="g"></i><span>원래 색 = 일반회원도 보임</span></div>');
   }
   if (!document.getElementById('yceo-own-css')) { const cs = document.createElement('style'); cs.id = 'yceo-own-css'; cs.textContent = ''
     + '#yceo-m .m-tab.own{color:#d8b4fe;background:rgba(167,107,250,.26)}#yceo-m .m-tab.own[aria-selected="true"]{color:#6d28d9;background:var(--ground)}#yceo-m .m-bar h2.own{color:#6d28d9}'
     + '#yceo-m .admin-box.own,#yceo-mv .admin-box.own{border-color:#a78bfa;background:#faf7ff}#yceo-m .admin-box.own h4,#yceo-mv .admin-box.own h4,#yceo-mv h4.own{color:#6d28d9}'
     + '#yceo-m .bk-drop.own{border-color:#a78bfa!important;color:#6d28d9!important;background:#faf7ff}#yceo-m .inv-adm.own{border-color:#a78bfa!important;background:#faf7ff!important}'
     + '#yceo-m th.own,#yceo-m .legend span.own,#yceo-m .ico button.own small{color:#6d28d9!important}#yceo-m th.own{background:#efe7ff}#yceo-m .chip.pm.own{background:#efe7ff;color:#6d28d9}'
-    + '#yceo-m .own-lg{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13.5px;color:#6d28d9;margin:0 0 12px}#yceo-m .own-lg i{width:12px;height:12px;border-radius:3px;background:#6d28d9}#yceo-m .own-lg span{color:#5b665f;margin-left:8px}'
+    + '#yceo-m .m-tab.prt{color:#fdba74;background:rgba(251,146,60,.2)}#yceo-m .m-tab.prt[aria-selected="true"]{color:#c2410c;background:var(--ground)}#yceo-m .m-bar h2.prt{color:#c2410c}'
+    + '#yceo-m .admin-box.prt,#yceo-mv .admin-box.prt{border-color:#fb923c;background:#fff8f1}#yceo-m .admin-box.prt h4,#yceo-mv .admin-box.prt h4:not(.own){color:#c2410c}'
+    + '#yceo-m .bk-drop.prt{border-color:#fb923c!important;color:#c2410c!important;background:#fff8f1}#yceo-m th.prt,#yceo-m .legend span.prt,#yceo-m .ico button.prt small{color:#c2410c!important}#yceo-m th.prt{background:#ffedd9}#yceo-m .chip.pm.prt{background:#ffedd9;color:#c2410c}'
+    + '@media (hover:hover) and (min-width:901px){#yceo-m .m-tabs{flex-wrap:wrap}#yceo-m .m-tabs .m-tab{padding-left:13px;padding-right:13px}}#yceo-m .pw-n{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}#yceo-m .pw-t td{vertical-align:middle;white-space:normal}#yceo-m .pw-t td:first-child{white-space:nowrap}#yceo-m .pw-a td{background:#faf7ff}#yceo-m .pw-t .sub{margin:0}#yceo-m .pw-m th{white-space:normal!important;word-break:keep-all;font-size:13px;line-height:1.3;padding:8px 6px!important}#yceo-m .pw-m td{padding-left:6px!important;padding-right:6px!important}#yceo-m .pw-m td:first-child{padding-left:14px!important}@media (max-width:700px){#yceo-m .pw-t th:nth-child(2),#yceo-m .pw-t td:nth-child(2){display:none}#yceo-m .pw-t table{min-width:0!important;width:100%}#yceo-m .pw-m td:first-child{position:sticky;left:0;background:#fff;box-shadow:1px 0 0 #dfe4df}}#yceo-m .pw-y{color:#6d28d9;font-size:16px}#yceo-m .pw-o{color:#a78bfa}#yceo-m .pw-x{color:#c5ccc7}'
+    + '#yceo-m .own-lg .o,#yceo-m .own-lg em{color:#c2410c;font-style:normal}#yceo-m .own-lg i.o{background:#ea580c;margin-left:10px}#yceo-m .own-lg i.g{background:#0e2a2c;margin-left:10px}'
+    + '#yceo-m .own-lg{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13.5px;color:#6d28d9;margin:0 0 12px}#yceo-m .own-lg i{width:12px;height:12px;border-radius:3px;background:#6d28d9}#yceo-m .own-lg span{color:#5b665f}'
     + '#yceo-sync{position:fixed;left:16px;bottom:16px;z-index:2147483001;background:#0e2a2c;color:#fff;font:600 14px/1.4 inherit;font-size:14px;padding:9px 14px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.2)}#yceo-sync[hidden]{display:none}'
     + '#yceo-fail{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483002;width:min(560px,calc(100vw - 32px));box-sizing:border-box;background:#fff;color:#7a1d14;border:2px solid #d92d20;border-radius:12px;padding:14px 16px;font-size:15px;line-height:1.5;box-shadow:0 8px 28px rgba(0,0,0,.25)}'
     + '#yceo-fail p{margin:0 0 10px}#yceo-fail button{font:700 14px/1 inherit;font-size:14px;padding:9px 14px;margin-right:8px;border-radius:8px;border:1px solid #d92d20;background:#fff;color:#b42318;cursor:pointer}#yceo-fail button[data-f="re"]{background:#d92d20;color:#fff}';
@@ -3478,7 +3489,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       ? '<p class="hint">' + esc(qAt(m.quit)) + '에 탈퇴를 신청했습니다. 사무국에서 확인한 뒤 처리합니다.' + (qWhy(m.quit) ? '<br>사유: ' + esc(qWhy(m.quit)) : '') + '</p><div class="foot"><span class="qnote"></span><button type="button" class="btn line" id="q-cancel">탈퇴 신청 취소</button></div>'
       : '<p class="hint">탈퇴를 신청하면 사무국에서 확인한 뒤 처리합니다. 처리되면 로그인과 회원명부에서 빠지며, 그동안의 회비 기록은 협의회 장부에 남습니다.</p><div class="foot"><span class="qnote"></span><button type="button" class="btn line" id="q-open">탈퇴 신청</button></div>') + '</div>';
     if (!A) return '';
-    return '<div class="admin-box quit-box' + (ownOnly('roster') ? ' own' : '') + '"><h4>탈퇴 처리</h4>' + (m.quit ? '<p class="hint"><span class="chip warn">탈퇴 신청</span> ' + esc(qAt(m.quit)) + (qWhy(m.quit) ? ' · 사유: ' + esc(qWhy(m.quit)) : '') + '</p>' : '<p class="hint">탈퇴 신청이 없는 회원입니다. 본인 의사를 확인한 경우에만 처리해 주세요.</p>')
+    return '<div class="admin-box quit-box' + ownCls('roster') + '"><h4>탈퇴 처리</h4>' + (m.quit ? '<p class="hint"><span class="chip warn">탈퇴 신청</span> ' + esc(qAt(m.quit)) + (qWhy(m.quit) ? ' · 사유: ' + esc(qWhy(m.quit)) : '') + '</p>' : '<p class="hint">탈퇴 신청이 없는 회원입니다. 본인 의사를 확인한 경우에만 처리해 주세요.</p>')
       + '<div class="foot"><span class="qnote"></span><button type="button" class="btn line" id="q-do" style="color:#b42318;border-color:#f1b8b1">탈퇴 처리</button></div></div>';
   }
   function wireQuit(m, A){
@@ -3518,7 +3529,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     openV(top(esc(m.name) + ' <span style="font-size:15px;color:var(--muted);font-weight:500">' + esc(m.position) + '</span>', esc(m.company))
       + '<div class="bcard"><div class="bc-l"><div class="img" id="mv-card">' + (m.card ? '' : '명함이 등록되지 않았습니다') + '</div></div>'
       + '<div class="bc-r">' + info + '</div></div>'
-      + (A ? '<div class="admin-box' + (ownOnly('roster') ? ' own' : '') + '" title="' + esc(ownTip('roster')) + '"><h4>회원 설정</h4><div class="grid">'
+      + (A ? '<div class="admin-box' + ownCls('roster') + '" title="' + esc(ownTip('roster')) + '"><h4>회원 설정</h4><div class="grid">'
         + '<label>협의회 직책<select class="ein" id="ms-title"><option value="">일반회원</option>' + TITLES.map(t => '<option' + (m.title === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label>'
         + '<label class="ck"><input type="checkbox" id="ms-golf"' + (m.golf ? ' checked' : '') + '> 골프회원</label>'
         + '<label style="grid-column:1/-1">입금자명 <small style="font-weight:500;color:#6b746e">— 통장에 회원명·회사명이 아닌 다른 이름(예: 대표 이름)으로 입금될 때 적어 주세요. 쉼표로 여러 개. 회비 자동 정산에 씁니다.</small><input class="ein" id="ms-payer" value="' + esc(m.payer || '') + '" placeholder="예: 김대표, 강남건영"></label>'
@@ -3823,6 +3834,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     if (can('exec')) t.push(['exec','🔒 임원진 게시판']);
     if (can('apply')) t.push(['apply','입회신청 관리']);
     if (can('inq')) t.push(['inq','문의함']);
+    if (adm()) t.push(['perm','권한 현황']);
     return t;
   }
   function newIn(t){
@@ -3853,13 +3865,13 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     const pend = (D.apps || []).filter(a => a.status === '접수').length;
     $('#m-who').innerHTML = whoChips() + ' <span>' + esc(D.me.name || '') + ' 님' + (adm() ? ' · 모든 내용을 수정할 수 있습니다' : '') + '</span>' + (DEMO ? ' <span>· 예시 화면</span>' : '') + pwBtn() + ' <button type="button" class="btn ghost" id="m-out">로그아웃</button>';
     $('#m-out').addEventListener('click', () => askOut()); bindPwBtn();
-    $('#m-tabs').innerHTML = '<button type="button" class="m-tab m-home" data-area="" title="모임 선택으로">◀ ' + (area === 'golf' ? '골프모임' : '정기모임') + '</button>' + T.map(x => (x[0] === 'dues' ? '<span class="m-tabwrap">' : '') + '<button type="button" class="m-tab' + (TABK[x[0]] && ownOnly(TABK[x[0]]) ? ' own' : '') + '" role="tab"' + (adm() && TABK[x[0]] ? ' title="' + esc(ownTip(TABK[x[0]])) + '"' : '') + ' data-tab="' + x[0] + '" aria-selected="' + (x[0] === tab) + '"' + (x[0] === 'dues' ? ' aria-haspopup="true"' : '') + '>' + x[1]
+    $('#m-tabs').innerHTML = '<button type="button" class="m-tab m-home" data-area="" title="모임 선택으로">◀ ' + (area === 'golf' ? '골프모임' : '정기모임') + '</button>' + T.map(x => (x[0] === 'dues' ? '<span class="m-tabwrap">' : '') + '<button type="button" class="m-tab' + tabCls(x[0]) + '" role="tab"' + (tabTip(x[0]) ? ' title="' + esc(tabTip(x[0])) + '"' : '') + ' data-tab="' + x[0] + '" aria-selected="' + (x[0] === tab) + '"' + (x[0] === 'dues' ? ' aria-haspopup="true"' : '') + '>' + x[1]
       + (x[0] === 'apply' && pend ? '<span class="cnt">' + pend + '</span>' : x[0] === 'inq' && inqN() ? '<span class="cnt">' + inqN() + '</span>' : x[0] !== tab && newIn(x[0]) ? '<span class="dot"></span>' : '') + '</button>'
       + (x[0] === 'dues' ? '<div class="m-sub" role="menu">' + DSEC.map(d => '<button type="button" role="menuitem" data-dsec="' + d[0] + '"' + (tab === 'dues' && duesSec === d[0] && duesView !== 'hist' ? ' class="on"' : '') + '>' + d[1] + '</button>').join('') + '</div></span>' : '')).join('');
     $$('#m-tabs [data-dsec]').forEach(b => b.addEventListener('click', () => goDsec(b.getAttribute('data-dsec'))));
     $$('#m-tabs [data-tab]').forEach(b => b.addEventListener('click', () => { seen[tab] = Date.now(); ls.set('yceo_seen', seen); tab = b.getAttribute('data-tab'); ls.set('yceo_mtab', tab); render(); }));
     $$('#m-tabs [data-area]').forEach(b => b.addEventListener('click', () => setArea('')));
-    const V = { board:vBoard, exec:vExec, roster:vRoster, dues:vDues, meet:vMeet, civic:vCivic, golf:vGolf, golfdues:vGolfDues, golfmem:vGolfMem, apply:vApply, inq:vInq }[tab];
+    const V = { board:vBoard, exec:vExec, roster:vRoster, dues:vDues, meet:vMeet, civic:vCivic, golf:vGolf, golfdues:vGolfDues, golfmem:vGolfMem, apply:vApply, inq:vInq, perm:vPerm }[tab];
     $('#m-main').innerHTML = (DEMO ? '<div class="demo">예시 화면입니다. 구글 시트(ENDPOINT)를 연결하면 실제 데이터가 보입니다.</div>' : '') + pwNudge() + V();
     { const b2 = $('#m-pw2'); if (b2) b2.addEventListener('click', () => { pwMode = true; render(); }); }
     markOwn();
@@ -4237,6 +4249,22 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
           + '<div class="gm-nm"><b>' + esc(m.name) + '</b>' + (m.title ? '<em>' + esc(m.title) + '</em>' : '') + '</div>'
           + '<div class="gm-co">' + esc(m.company) + '</div>' + tel(m.phone) + '</div>').join('') + '</div>'
         : empty('아직 골프회원이 없습니다'));
+  }
+  /* 2026-12-28 권한 현황 (총괄관리자만): 제목별 담당자 + 회원별 권한표. 이름을 누르면 회원 설정에서 바로 바꿀 수 있음 */
+  function vPerm(){
+    if (!adm()) return bar('권한 현황', '') + empty('총괄관리자만 볼 수 있습니다');
+    const ms = (D.members || []).slice().sort(byOfficer), has = (m, k) => permArr(m.perm).indexOf(k) >= 0, boss = m => has(m, '관리자');
+    const nm = m => '<button type="button" class="lk" data-card="' + m.row + '" title="' + esc(m.company) + ' · 누르면 권한을 바꿀 수 있습니다">' + esc(m.name) + '</button>';
+    const list = a => a.length ? '<div class="pw-n">' + a.map(nm).join('') + '</div>' : '<span class="sub">없음 (총괄관리자만)</span>';
+    const off = ms.filter(m => m.title), who = ms.filter(m => m.title || permArr(m.perm).length);
+    return bar('권한 현황', '누구에게 어떤 권한을 주었는지 모아 보는 화면입니다. 회원 이름을 누르면 [회원 설정]에서 바로 바꿀 수 있습니다.')
+      + '<h3 class="h-sub">제목별 담당자</h3><div class="m-tbl tight pw-t"><table><thead><tr><th>제목</th><th>할 수 있는 일</th><th>권한을 받은 회원</th></tr></thead><tbody>'
+      + '<tr class="pw-a"><td><b>총괄관리자</b></td><td>모든 제목 + 권한 지정</td><td><div class="pw-n"><span class="chip role">관리자 계정</span>' + ms.filter(boss).map(nm).join('') + '</div></td></tr>'
+      + PERMS.slice(1).map(p => '<tr><td><b>' + p[1] + '</b></td><td>' + p[2] + '</td><td>' + list(ms.filter(m => !boss(m) && has(m, p[0]))) + '</td></tr>').join('')
+      + '<tr><td><b>임원진 게시판 보기</b></td><td>글 보기·쓰기 (협의회 직책이 있으면 자동)</td><td>' + list(off) + '</td></tr></tbody></table></div>'
+      + '<h3 class="h-sub">회원별 권한표</h3>' + (who.length ? '<div class="m-tbl tight pw-m"><table><thead><tr><th>회원명</th>' + PERMS.map(p => '<th class="c">' + p[1].replace('협의회 ', '') + '</th>').join('') + '</tr></thead><tbody>'
+        + who.map(m => '<tr><td class="nowrap">' + nm(m) + (m.title ? ' <span class="chip role">' + esc(m.title) + '</span>' : '') + '</td>' + PERMS.map(p => '<td class="c">' + (has(m, p[0]) ? '<b class="pw-y" title="권한 있음">✔</b>' : boss(m) ? '<span class="pw-o" title="총괄관리자라서 자동으로 가능">●</span>' : '<span class="pw-x">·</span>') + '</td>').join('') + '</tr>').join('')
+        + '</tbody></table></div><p class="sub">✔ 직접 준 권한 · ● 총괄관리자라서 자동으로 가능 · 직책도 권한도 없는 일반회원 ' + (ms.length - who.length) + '명은 표에서 뺐습니다.</p>' : empty('권한이나 직책을 받은 회원이 없습니다'));
   }
   const appRank = o => o.status === '접수' ? 0 : o.status === '이전회원' ? 2 : 1;
   function vApply(){
