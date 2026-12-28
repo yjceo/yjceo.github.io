@@ -2754,7 +2754,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   const PERMS = [['관리자','총괄관리자','모든 페이지 + 회원 권한 지정 + 홈페이지 글·공고','admin'],
     ['정기모임','정기모임 일정','일정·장소·식순·자료, 참석 외부인사 추가','meet'],['회원명부','회원명부','회원 정보·직책·골프회원 지정, 서류 등록, 비밀번호 초기화','roster'],
     ['회비','회비내역','회비 납부·찬조·정기모임 통장·계산서','dues'],['행사','여주시 행사','행사 일정 등록·삭제','civic'],
-    ['게시판','게시판','글 수정·삭제','board'],['임원게시판','임원진 게시판','글 수정·삭제 (보기는 임원 자동)','execBoard'],
+    ['게시판','게시판','모든 글 수정·삭제 (본인 글은 누구나)','board'],['임원게시판','임원진 게시판','모든 글 수정·삭제 (보기는 임원 자동)','execBoard'],
     ['입회신청','입회·탈퇴 관리','신청서·서류 확인, 승인·반려 (정회원 신청서는 회원명부 권한)','apply'],['문의함','문의함','문의 확인·처리','inq'],
     ['골프일정','골프 라운딩 일정','골프 일정 등록·삭제','golfSched'],['골프회비','골프 회비','골프 회비·골프 통장','golfDues'],
     ['활동사진','협의회 활동 사진','홈페이지 활동 사진 올리기·삭제','photo']];
@@ -2924,7 +2924,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   /* 바로 저장(save) 대기줄이 있으면 그 저장이 끝난 뒤 보냄 (순서 유지) */
   function call(body){
     if (/^(login|file|postView)$/.test(body.action)) return raw(body);
-    return idle().then(() => raw(body)).then(r => { if (needSync && !ops.length) { needSync = false; if (body.action !== 'data') setTimeout(() => load(true), 50); } return r; });
+    return idle().then(() => raw(fixIds(body))).then(r => { if (needSync && !ops.length) { needSync = false; if (body.action !== 'data') setTimeout(() => load(true), 50); } return r; });
   }
   /* 여러 건을 차례로 저장: 새 서버(srv 43)면 한 번의 요청으로 */
   function callAll(items){
@@ -3706,14 +3706,14 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   }
   function showPost(p, ex){
     if (!p) return;
-    const A = can(ex ? 'execBoard' : 'board'), FK = ex ? 'execpost' : 'post';
+    const A = can(ex ? 'execBoard' : 'board'), MY = !!D.me && !!+D.me.row && +p.authorRow === +D.me.row, FK = ex ? 'execpost' : 'post';
     const imgs = (p.files || []).filter(f => /^image\//.test(f.type)), oth = (p.files || []).filter(f => !/^image\//.test(f.type));
     openV(top(esc(p.title), esc(p.author) + ' · ' + new Date(p.createdAt).toLocaleDateString('ko-KR') + ' · 조회 <span id="p-vw">' + (p.views || 0) + '</span>')
       + '<div class="post-body">' + linkify(esc(p.body)) + '</div>'
       + (imgs.length ? '<div class="gallery">' + imgs.map((f,i) => '<div class="gimg" id="pg' + i + '"></div>').join('') + '</div>' : '')
       + (oth.length ? '<div class="filelist">' + oth.map((f,i) => '<button type="button" class="doc" data-pf="' + i + '">📎 ' + esc(f.name) + '</button>').join('') + '</div>' : '')
       + cmtBox(p, A)
-      + '<div class="foot"><span class="note"></span>' + (A ? '<button type="button" class="btn line" data-pdel>삭제</button><button type="button" class="btn" data-pedit>수정</button>' : '') + '</div>');
+      + '<div class="foot"><span class="note"></span>' + (A || MY ? '<button type="button" class="btn line" data-pdel>삭제</button><button type="button" class="btn" data-pedit>수정</button>' : '') + '</div>');
     wirePost(p, ex);
     imgs.forEach((f,i) => loadFile({ kind:FK, id:f.id }, mv.querySelector('#pg' + i)));
     $$('[data-pf]', mv).forEach(x => x.addEventListener('click', () => { const f = oth[+x.getAttribute('data-pf')]; openV(top('📎 ' + esc(f.name)) + '<div class="viewer" id="mv-view"></div>'); loadFile({ kind:FK, id:f.id }, mv.querySelector('#mv-view')); }));
