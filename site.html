@@ -3027,12 +3027,60 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     });
     return out;
   }
+  /* 2026-12-28 입금자명: 회원 설정에 적은 '통장에 찍히는 이름'(쉼표로 여러 개) — 대표가 아닌 회원(예: 강남건영 윤상호 상무)이 대표 이름으로 입금할 때 */
+  const payerNames = m => String((m && m.payer) || '').split(/[,，·/]/).map(x => x.toLowerCase().replace(/\(주\)|㈜|주식회사|\s/g, '')).filter(x => x.length > 1);
+  /* 통장 줄의 보낸분·내용으로 회원 1명 찾기 (이름·회사명·입금자명) — 못 찾으면 null */
+  const bkMem = x => { const c = t => String(t || '').toLowerCase().replace(/\(주\)|㈜|주식회사|\s/g, ''), t = c((x.who || '') + ' ' + (x.desc || ''));
+    const h = (D.members || []).concat(D.former || []).filter(m => (c(m.name).length > 1 && t.indexOf(c(m.name)) >= 0) || (c(m.company).length > 1 && t.indexOf(c(m.company)) >= 0) || payerNames(m).some(n => t.indexOf(n) >= 0));
+    return h.length === 1 ? h[0] : null; };
+  /* 연동 대상은 입금 중 분류가 회비(연회비)·찬조금·성금기탁인 것만 */
+  const BK3 = ['회비', '찬조금', '성금기탁'], bkTag = x => '통장 ' + String(x.date).slice(0, 10);
+  /* 찬조금·성금기탁 입금이 이미 찬조·성금기탁 내역에 있나 (같은 날짜·금액, 또는 통장 표시) */
+  const sponLinked = x => { const dn = x.cat === '성금기탁', d = String(x.date).slice(0, 10);
+    return (D.sponsors || []).some(z => (z.kind === 'dona') === dn && +z.amount === +x.inn && (String(z.date || '').slice(0, 10) === d || String(z.memo || '').indexOf(bkTag(x)) >= 0)); };
+  /* '⚠ 회원 확인': 회비는 회원을 못 찾은 입금, 찬조금·성금기탁은 아직 내역에 연결 안 된 입금 */
+  const bkAsk = x => +x.inn > 0 && BK3.indexOf(x.cat) >= 0 && (x.cat === '회비' ? !bkMem(x) : !sponLinked(x));
+  /* 통장의 찬조금·성금기탁 입금 → 찬조·성금기탁 내역 등록 계획 (force: 고른 회원 또는 'ext'=회원 아님) */
+  function sponAutoPlan(items, force){
+    const list = [], skip = [];
+    (items || []).filter(x => +x.inn > 0 && (x.cat === '찬조금' || x.cat === '성금기탁') && !sponLinked(x)).forEach(x => {
+      const m = force === 'ext' ? null : (force || bkMem(x)), dn = x.cat === '성금기탁';
+      if (!m && force !== 'ext') { skip.push(String(x.date).slice(0, 10) + ' ' + (x.who || x.desc || '') + ' ' + won(x.inn) + '원 (' + x.cat + ' · 회원을 찾지 못함)'); return; }
+      list.push({ x:x, m:m, item:Object.assign(dn ? { kind:'dona' } : {}, { year:+String(x.date).slice(0, 4), date:String(x.date).slice(0, 10), row: m ? m.row : 0, company: m ? m.company : (x.who || x.desc || ''), name: m ? m.name : '', type:'cash', goods:'', amount:+x.inn, memo:bkTag(x) }) });
+    });
+    return { list:list, skip:skip };
+  }
   function bankGuess(acct, x){
     const t = (x.who || '') + ' ' + (x.desc || ''), cut = s => String(s || '').replace(/\(주\)|㈜|주식회사|\s/g, '');
     if (x.out) return /수수료/.test(t) ? '수수료' : '기타 지출';
     if (/이자/.test(t)) return '이자';
-    const tt = cut(t), mem = (D.members || []).concat(D.former || []).some(m => (m.name && tt.indexOf(cut(m.name)) >= 0) || (cut(m.company).length > 1 && tt.indexOf(cut(m.company)) >= 0));
+    if (acct === 'club' && /성금|기탁/.test(t)) return '성금기탁';
+    if (/찬조/.test(t)) return '찬조금';
+    const tt = cut(t), mem = (D.members || []).concat(D.former || []).some(m => (m.name && tt.indexOf(cut(m.name)) >= 0) || (cut(m.company).length > 1 && tt.indexOf(cut(m.company)) >= 0) || payerNames(m).some(n => tt.indexOf(n) >= 0));
     return mem ? '회비' : '기타 입금';
+  }
+  /* 2026-12-28 통장 자료 → 회비 자동 정산
+     은행 파일로 새로 들어온 입금 중 분류가 '회비'이고 보낸분·내용이 회원 1명(이름 또는 회사명)과 맞는 것만,
+     입금일 연도의 회비 납부액에 더함. 연회비(600,000원) 이상이면 '납부 완료' (중간 입회 회원은 기존 규칙 그대로).
+     회비 메모에 '※ 12/10 600,000원 통장'으로 남아 같은 입금을 두 번 더하지 않음. 이미 납부 완료인 회원·못 찾은 입금은 넣지 않고 알려 줌 */
+  function duesAutoPlan(items, force){
+    const cut = t => String(t || '').toLowerCase().replace(/\(주\)|㈜|주식회사|\s/g, '');
+    const mems = (D.members || []).concat(D.former || []), plan = {}, skip = [];
+    (items || []).filter(x => +x.inn > 0 && x.cat === '회비').forEach(x => {
+      const t = cut((x.who || '') + ' ' + (x.desc || ''));
+      const hit = force ? [force] : mems.filter(m => (cut(m.name).length > 1 && t.indexOf(cut(m.name)) >= 0) || (cut(m.company).length > 1 && t.indexOf(cut(m.company)) >= 0) || payerNames(m).some(n => t.indexOf(n) >= 0));
+      const lab = String(x.date).slice(0, 10) + ' ' + (x.who || x.desc || '') + ' ' + won(x.inn) + '원';
+      if (hit.length !== 1) { skip.push(lab + (hit.length ? ' (회원 ' + hit.length + '명과 이름이 겹침)' : ' (회원을 찾지 못함 — 회원명부 › 이름 › 회원 설정 › 입금자명에 적어 두면 다음부터 자동)')); return; }
+      const m = hit[0], y = +String(x.date).slice(0, 4), k = y + '_' + m.row;
+      if (!plan[k]) { const o = (D.dues || []).find(d => d.id === k) || {}; plan[k] = { m:m, year:y, paid:+o.paid || 0, date:o.date || '', note:String(o.note || ''), full:!!o.full, adds:[] }; }
+      const p = plan[k], tag = String(x.date).slice(5, 10).replace('-', '/') + ' ' + won(x.inn) + '원 통장';
+      if (p.note.indexOf(tag) >= 0 || p.adds.indexOf(tag) >= 0) return;                         // 이미 정산한 입금
+      if (p.paid >= D.fee || (p.full && p.paid > 0 && !p.adds.length)) { skip.push(lab + ' (' + m.name + ' ' + y + '년 이미 납부 완료)'); return; }
+      p.paid += +x.inn; p.date = String(x.date).slice(0, 10); p.adds.push(tag);
+    });
+    const list = Object.keys(plan).map(k => plan[k]).filter(p => p.adds.length);
+    list.forEach(p => { p.note = ((p.note ? p.note + ' / ' : '') + p.adds.join(' / ')).slice(-100); });
+    return { list:list, skip:skip };
   }
   function bankImport(acct, f, box){
     if (!can(acct === 'golf' ? 'golfDues' : 'dues')) return flash('통장 내역을 넣을 권한이 없습니다.');
@@ -3072,6 +3120,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       extra.filter(h => got.some(x => sameDay(h, x))).forEach(h => del.push(h));
       const left = extra.filter(h => del.indexOf(h) < 0);
       const nFix = add.filter(x => x.fix).length, nNew = add.length - nFix, nDup = del.length - nFix;
+      const fresh = add.filter(x => !x.fix);   /* 회비 자동 정산 대상: 은행에서 새로 들어온 거래만 (직접 입력을 바꿔 넣은 줄은 제외) */
       if (!add.length && !del.length && !upd.length) { st(''); return flash('새 거래가 없습니다. (파일 ' + got.length + '건 모두 이미 있음)' + (left.length ? ' · 은행에 없는 직접 입력 ' + left.length + '건: ' + left.map(h => h.date + ' ' + h.desc).join(', ') : '')); }
       add.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
       const base = Math.max.apply(null, have.filter(h => !h.manual).map(h => +h.seq || 0).concat([0]));
@@ -3088,7 +3137,20 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
           if (upd.length) msg.push('내용 ' + upd.length + '건을 은행 메모대로 수정');
           if (nFix) msg.push('직접 입력 ' + nFix + '건을 은행 거래로 교체');
           if (nDup) msg.push('은행에 없는 중복 ' + nDup + '건 삭제 (' + del.slice(nFix).map(h => h.desc).join(', ') + ')');
-          flash(msg.join(' · ') + '.' + (left.length ? ' 은행에 없는 직접 입력 ' + left.length + '건은 남겨 둠: ' + left.map(h => h.date + ' ' + h.desc).join(', ') : '') + (nNew ? ' 분류를 확인해 주세요.' : '')); gotData(r);
+          const base = msg.join(' · ') + '.' + (left.length ? ' 은행에 없는 직접 입력 ' + left.length + '건은 남겨 둠: ' + left.map(h => h.date + ' ' + h.desc).join(', ') : '') + (nNew ? ' 분류를 확인해 주세요.' : '');
+          gotData(r);
+          if (acct !== 'club' || !can('dues')) return flash(base);
+          const um = fresh.filter(x => +x.inn > 0 && BK3.indexOf(x.cat) >= 0 && !bkMem(x)).length, ap = duesAutoPlan(fresh), sp = sponAutoPlan(fresh);
+          const sk = (ap.skip.length ? ' · 회비 자동 정산 제외 ' + ap.skip.length + '건: ' + ap.skip.join(', ') : '') + (um ? ' · 입금자 이름으로 회원을 찾지 못한 입금 ' + um + '건은 목록에 ⚠ 회원 확인으로 표시했습니다' : '');
+          const jobs = ap.list.map(x => ({ action:'dues', year:x.year, row:+x.m.row, paid:x.paid, date:x.date, note:x.note, full:x.full })).concat(sp.list.map(z => ({ action:'sponAdd', item:z.item })));
+          if (!jobs.length) return flash(base + sk);
+          jobs[jobs.length - 1].withData = 1;
+          st('회비·찬조·성금 자동 정산 중…');
+          return jobs.reduce((p, j) => p.then(() => call(j).then(rr => { if (!rr.ok) throw new Error(rr.error || '저장 실패'); return rr; })), Promise.resolve())
+            .then(rr => { st(''); if (rr && rr.data && rr.data.ok) gotData(rr); else load(true);
+              flash(base + (ap.list.length ? ' · 회비 자동 정산 ' + ap.list.length + '명: ' + ap.list.map(x => x.m.name + ' ' + x.year + '년 ' + won(x.paid) + '원' + (x.paid >= D.fee || (x.full && x.paid > 0) ? ' 납부 완료' : ' 분납')).join(', ') : '')
+                + (sp.list.length ? ' · 찬조·성금 자동 등록 ' + sp.list.length + '건: ' + sp.list.map(z => z.m.name + ' ' + won(z.item.amount) + '원(' + z.x.cat + ')').join(', ') : '') + sk, 12000); })
+            .catch(e => { st(''); flash('자동 정산 중 오류: ' + e.message); load(true); });
         });
     })).catch(e => { st(''); flash(e.message || '파일을 읽지 못했습니다.'); });
   }
@@ -3284,6 +3346,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       + (A ? '<div class="admin-box"><h4>회원 설정</h4><div class="grid">'
         + '<label>협의회 직책<select class="ein" id="ms-title"><option value="">일반회원</option>' + TITLES.map(t => '<option' + (m.title === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label>'
         + '<label class="ck"><input type="checkbox" id="ms-golf"' + (m.golf ? ' checked' : '') + '> 골프회원</label>'
+        + '<label style="grid-column:1/-1">입금자명 <small style="font-weight:500;color:#6b746e">— 통장에 회원명·회사명이 아닌 다른 이름(예: 대표 이름)으로 입금될 때 적어 주세요. 쉼표로 여러 개. 회비 자동 정산에 씁니다.</small><input class="ein" id="ms-payer" value="' + esc(m.payer || '') + '" placeholder="예: 김대표, 강남건영"></label>'
         + '</div>' + (adm() ? '<h4 class="perm-h">페이지별 편집 권한 <small style="font-weight:500;color:#6b746e">— 보기는 누구나, 체크한 페이지만 등록·수정·삭제 (총괄관리자만 지정)</small></h4><div class="perm-grid">'
         + PERMS.map(p => '<label title="' + p[1] + ': ' + p[2] + '"><input type="checkbox" class="ms-perm" value="' + p[0] + '"' + (permArr(m.perm).indexOf(p[0]) >= 0 ? ' checked' : '') + '><span><b>' + p[1] + '</b><small>' + p[2] + '</small></span></label>').join('')
         + '</div>' : '') + '<div class="foot"><span class="note"></span><button type="button" class="btn" id="ms-save">저장</button></div></div>' : '') + quitBox(m, A));
@@ -3311,8 +3374,9 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     if (A) mv.querySelector('#ms-save').addEventListener('click', function(){
       const b = this; b.disabled = true; note('저장하는 중…');
       const pl = $$('.ms-perm', mv).filter(x => x.checked).map(x => x.value);
-      call({ action:'setMember', row:m.row, title: mv.querySelector('#ms-title').value, golf: mv.querySelector('#ms-golf').checked, perms: adm() ? pl : undefined })
-        .then(r => { b.disabled = false; if (!r.ok) return note(r.error); m.perm = pl.join(','); note('저장했습니다. 그 회원 화면에는 다시 불러올 때 반영됩니다.'); load(true); });
+      const pay = mv.querySelector('#ms-payer') ? mv.querySelector('#ms-payer').value.trim() : undefined;
+      call({ action:'setMember', row:m.row, title: mv.querySelector('#ms-title').value, golf: mv.querySelector('#ms-golf').checked, perms: adm() ? pl : undefined, payer: pay })
+        .then(r => { b.disabled = false; if (!r.ok) return note(r.error); m.perm = pl.join(','); if (pay !== undefined) m.payer = pay; note('저장했습니다. 그 회원 화면에는 다시 불러올 때 반영됩니다.'); load(true); });
     });
   }
   function docBtn(o, k, label){ return '<button type="button" class="doc" data-doc="' + k + '"' + (o[k] ? '' : ' disabled') + '># 첨부 : ' + label + (o[k] ? ' 보기' : ' 없음') + '</button>'; }
@@ -3387,7 +3451,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     });
   }
   let flashT;
-  function flash(t){ let f = document.getElementById('yceo-flash'); if (!f) { f = document.createElement('div'); f.id = 'yceo-flash'; document.body.appendChild(f); } f.textContent = t; f.hidden = false; clearTimeout(flashT); flashT = setTimeout(() => f.hidden = true, 3500); }
+  function flash(t, ms){ let f = document.getElementById('yceo-flash'); if (!f) { f = document.createElement('div'); f.id = 'yceo-flash'; document.body.appendChild(f); } f.textContent = t; f.hidden = false; clearTimeout(flashT); flashT = setTimeout(() => f.hidden = true, ms || Math.min(15000, 3500 + String(t || '').length * 40)); }   /* 2026-12-28 긴 안내는 더 오래 */
   const alertBox = t => flash(t);
 
   /* 모임 응답 명단 (참석 · 불참 · 미정 한눈에) */
@@ -3796,7 +3860,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
           + '<td><select class="ein" id="be-cat">' + (cats.입금.concat(cats.출금).indexOf(x.cat) < 0 && x.cat ? '<option selected>' + esc(x.cat) + '</option>' : '') + cats.입금.concat(cats.출금).map(c => '<option' + (c === x.cat ? ' selected' : '') + '>' + c + '</option>').join('') + '</select></td>'
           + '<td colspan="2"><div style="display:flex;gap:6px;justify-content:flex-end"><select class="ein" id="be-kind" style="width:76px"><option' + (+x.inn ? ' selected' : '') + '>입금</option><option' + (+x.inn ? '' : ' selected') + '>출금</option></select><input class="ein" id="be-amt" inputmode="numeric" value="' + won(+x.inn || +x.out) + '" style="width:120px;text-align:right"></div></td>'
           + '<td class="y-num"><b>' + won(x.run) + '</b></td><td class="nowrap"><button type="button" class="btn sm" data-bksave="' + esc(x.id) + '">저장</button> <button type="button" class="btn line xs" data-bkcancel="1">취소</button></td></tr>'
-          : '<tr data-bacct="' + acct + '" data-bq="' + esc(bqKey(x)) + '"' + (bankQ[acct] && bqKey(x).indexOf(bqNorm(bankQ[acct])) < 0 ? ' style="display:none"' : '') + '><td class="nowrap">' + esc(x.date) + '</td><td>' + esc(x.desc || x.who) + (x.who && x.desc && x.desc !== x.who ? '<span class="sub">' + esc(x.who) + '</span>' : '') + (x.manual && isNew('dues', x.createdAt) ? NEW : '') + '</td>'
+          : '<tr data-bacct="' + acct + '" data-bq="' + esc(bqKey(x)) + '"' + (bankQ[acct] && bqKey(x).indexOf(bqNorm(bankQ[acct])) < 0 ? ' style="display:none"' : '') + '><td class="nowrap">' + esc(x.date) + '</td><td>' + esc(x.desc || x.who) + (x.who && x.desc && x.desc !== x.who ? '<span class="sub">' + esc(x.who) + '</span>' : '') + (x.manual && isNew('dues', x.createdAt) ? NEW : '') + (A && acct === 'club' && bkAsk(x) ? ' <button type="button" class="chip warn" data-bkwho="' + esc(x.id) + '" title="입금자 이름으로 회원을 찾지 못했습니다. 눌러서 회원을 고르면 회비에 정산되고, 이 이름은 그 회원의 입금자명으로 저장되어 다음부터 자동 정산됩니다">⚠ 회원 확인</button>' : '') + '</td>'
           + '<td><span class="chip ' + (+x.inn ? 'ok' : 'role') + '">' + esc(x.cat || '') + '</span></td><td class="y-num in">' + (+x.inn ? won(x.inn) : '') + '</td><td class="y-num out">' + (+x.out ? won(x.out) : '') + '</td><td class="y-num"><b>' + won(x.run) + '</b></td>'
           + (A ? '<td class="nowrap"><button type="button" class="btn line xs" data-bkedit="' + esc(x.id) + '">수정</button> ' + (x.manual ? '<button type="button" class="btn line xs" data-del="bankDel" data-id="' + esc(x.id) + '">삭제</button>' : '<span class="sub" title="은행 거래내역에서 가져온 줄">은행</span>') + '</td>' : '') + '</tr>').join('')
         + '</tbody></table></div>' : empty((y ? y + '년 ' : '') + '입출금 내역이 없습니다'));
@@ -4222,11 +4286,56 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     }
     if (d.pw) return can('roster') ? showPw(findMem(d.pw)) : null;
     /* 통장·찬조금·성금기탁 줄 바로 수정 */
+    /* 2026-12-28 '⚠ 회원 확인': 회원을 골라 회비 정산 / 찬조·성금기탁 등록 + 입금자명 등록 */
+    if (d.bkwho) { if (!can('dues')) return flash('회비내역 권한이 필요합니다.');
+      const x = (D.bank || []).find(z => z.id === d.bkwho); if (!x) return;
+      const sp = x.cat !== '회비', ms = (D.members || []).slice().sort((p, q) => String(p.name).localeCompare(String(q.name), 'ko'));
+      b.outerHTML = '<span style="display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap;margin-left:4px"><select class="ein" id="bw-' + esc(d.bkwho) + '" style="width:auto;min-width:160px;padding:3px 6px;font-size:13px"><option value="">회원 선택</option>'
+        + ms.map(m => '<option value="' + m.row + '">' + esc(m.name) + ' · ' + esc(m.company) + '</option>').join('')
+        + (sp ? '<option value="ext">회원 아님 — 보낸분 이름 그대로 (' + esc(x.who || x.desc || '') + ')</option>' : '')
+        + '</select><button type="button" class="btn xs" data-bkwhook="' + esc(d.bkwho) + '">' + (sp ? x.cat + ' 등록' : '회비 정산') + '</button></span>'; return; }
+    if (d.bkwhook) { if (!can('dues')) return flash('회비내역 권한이 필요합니다.');
+      const x = (D.bank || []).find(z => z.id === d.bkwhook), sel = $('#bw-' + d.bkwhook), v = sel ? sel.value : '', ext = v === 'ext', m = !ext && (D.members || []).find(z => String(z.row) === v);
+      if (!x || (!m && !ext)) return flash('회원을 골라 주세요.');
+      const lab = b.textContent, who = String(x.who || x.desc || '').trim(), pays = m ? String(m.payer || '').split(/[,，]/).map(z => z.trim()).filter(Boolean) : [];
+      const addPay = m && who && !bkMem(x) && pays.indexOf(who) < 0; if (addPay) pays.push(who);
+      const fail = e => { b.disabled = false; b.textContent = lab; flash(e.message || '저장하지 못했습니다.'); };
+      const payMsg = addPay ? m.name + ' 님 입금자명에 "' + who + '"을(를) 등록했습니다(다음부터 자동). ' : '';
+      b.disabled = true; b.textContent = '저장 중…';
+      const savePay = addPay ? call({ action:'setPayer', row:+m.row, payer:pays.join(', ') }).then(r => { if (!r.ok) throw new Error(r.error || '입금자명을 저장하지 못했습니다.'); }) : Promise.resolve();
+      if (x.cat !== '회비') {
+        const z0 = sponAutoPlan([x], ext ? 'ext' : m).list[0]; if (!z0) { b.disabled = false; b.textContent = lab; return flash('이미 ' + x.cat + ' 내역에 있습니다.'); }
+        return savePay.then(() => call({ action:'sponAdd', item:z0.item, withData:1 })).then(r => { if (!r.ok) throw new Error(r.error || '등록하지 못했습니다.'); gotData(r);
+          flash(payMsg + (m ? m.name : who) + ' ' + won(x.inn) + '원을 ' + (x.cat === '성금기탁' ? '성금기탁' : '찬조') + ' 내역에 등록했습니다.'); }).catch(fail);
+      }
+      const ap = duesAutoPlan([x], m), p0 = ap.list[0];
+      return savePay.then(() => p0 ? call({ action:'dues', year:p0.year, row:+m.row, paid:p0.paid, date:p0.date, note:p0.note, full:p0.full, withData:1 }) : call({ action:'data' }).then(z => (z && z.ok === false ? z : { ok:true, data:z })))
+        .then(r => { if (!r.ok) throw new Error(r.error || '회비를 저장하지 못했습니다.'); if (r.data && r.data.ok) gotData(r); else load(true);
+          flash(payMsg + (p0 ? m.name + ' 님 ' + p0.year + '년 회비 ' + won(p0.paid) + '원' + (p0.paid >= D.fee || (p0.full && p0.paid > 0) ? ' 납부 완료' : ' 분납') : ap.skip.length ? '회비는 정산하지 않음: ' + ap.skip[0] : '')); })
+        .catch(fail);
+    }
     if (d.bkedit || d.bkcancel) { const bx = (D.bank || []).find(x => x.id === d.bkedit) || {}; if (d.bkedit && !can(bx.acct === 'golf' ? 'golfDues' : 'dues')) return flash('수정 권한이 없습니다.'); bkEdit = d.bkedit || ''; return render(); }
     if (d.bksave) {
       const bx = (D.bank || []).find(x => x.id === d.bksave) || {}; if (!can(bx.acct === 'golf' ? 'golfDues' : 'dues')) return flash('수정 권한이 없습니다.');
       const amt = num(val('be-amt')), k = val('be-kind'); if (!val('be-date') || !val('be-desc') || !amt) return flash('일자, 내용, 금액을 입력하세요.');
-      bkEdit = ''; return run(b, { action:'bankEdit', id:d.bksave, item:{ date:val('be-date'), desc:val('be-desc'), cat:val('be-cat'), inn: k === '입금' ? amt : 0, out: k === '출금' ? amt : 0 } }, '입출금 내역을 고쳤습니다.');
+      const it = { date:val('be-date'), desc:val('be-desc'), cat:val('be-cat'), inn: k === '입금' ? amt : 0, out: k === '출금' ? amt : 0 }, nx = Object.assign({}, bx, it);
+      /* 2026-12-28 분류를 회비·찬조금·성금기탁으로 바꾸면 회원을 찾아 바로 연동 (못 찾으면 줄에 ⚠ 회원 확인) */
+      const ok3 = bx.acct === 'club' && can('dues') && nx.inn > 0 && bx.cat !== nx.cat;
+      /* 회비 → 다른 분류: 통장에서 자동 정산했던 회비를 되돌림 (회비 메모의 '12/21 300,000원 통장' 표시로 찾음) */
+      const tg = String(bx.date).slice(5, 10).replace('-', '/') + ' ' + won(bx.inn) + '원 통장';
+      const ud = ok3 && bx.cat === '회비' ? (D.dues || []).filter(o => +o.year === +String(bx.date).slice(0, 4) && String(o.note || '').indexOf(tg) >= 0) : [];
+      const u0 = ud.length === 1 ? ud[0] : null;
+      const ap = ok3 && BK3.indexOf(nx.cat) >= 0 ? (nx.cat === '회비' ? duesAutoPlan([nx]).list : sponAutoPlan([nx]).list) : [];
+      if (!ap.length && !u0) { bkEdit = ''; return run(b, { action:'bankEdit', id:d.bksave, item:it }, '입출금 내역을 고쳤습니다.'); }
+      const p0 = ap[0], jobs = [{ action:'bankEdit', id:d.bksave, item:it }], um = [];
+      if (u0) { const un = String(u0.note || '').split(' / ').filter(z => z.indexOf(tg) < 0).join(' / '), np = Math.max(0, (+u0.paid || 0) - (+bx.inn || 0)), mm = (D.members || []).concat(D.former || []).find(z => String(z.row) === String(u0.row));
+        jobs.push({ action:'dues', year:+u0.year, row:+u0.row, paid:np, date: np ? u0.date : '', note:un, full: !!u0.full && np > 0 }); um.push((mm ? mm.name + ' 님 ' : '') + u0.year + '년 회비에서 ' + won(bx.inn) + '원을 뺐습니다'); }
+      if (p0) { jobs.push(nx.cat === '회비' ? { action:'dues', year:p0.year, row:+p0.m.row, paid:p0.paid, date:p0.date, note:p0.note, full:p0.full } : { action:'sponAdd', item:p0.item });
+        um.push(nx.cat === '회비' ? p0.m.name + ' 님 ' + p0.year + '년 회비 ' + won(p0.paid) + '원' + (p0.paid >= D.fee || (p0.full && p0.paid > 0) ? ' 납부 완료' : ' 분납') : p0.m.name + ' ' + won(nx.inn) + '원을 ' + (nx.cat === '성금기탁' ? '성금기탁' : '찬조') + ' 내역에 등록했습니다'); }
+      jobs[jobs.length - 1].withData = 1; b.disabled = true;
+      return jobs.reduce((pr, j) => pr.then(() => call(j).then(r => { if (!r.ok) throw new Error(r.error || '저장하지 못했습니다.'); return r; })), Promise.resolve())
+        .then(r => { b.disabled = false; bkEdit = ''; gotData(r); flash('입출금 내역을 고쳤습니다. · ' + um.join(' · ')); })
+        .catch(e => { b.disabled = false; flash(e.message || '저장하지 못했습니다.'); load(true); });
     }
     if (d.gfedit || d.gfcancel) { if (!can('dues')) return flash('수정 권한이 없습니다.'); gfEdit = d.gfedit || ''; return render(); }
     if (d.gfsave) {
