@@ -3098,6 +3098,9 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   root.addEventListener('change', e => { const i = e.target; if (!i || !i.dataset || !i.dataset.bkfile) return; const f = i.files && i.files[0]; const a = i.dataset.bkfile; i.value = ''; if (f) bankImport(a, f, i.closest('[data-bkdrop]')); });
   /* 회비 납부내역 검색 (회원명·회사명) — 화면을 다시 그리지 않고 줄만 숨김 */
   const qNorm = s => String(s || '').toLowerCase().replace(/\(주\)|㈜|주식회사|\s/g, '');
+  root.addEventListener('input', e => { const i = e.target; if (!i || !i.classList || !i.classList.contains('bank-q')) return; const a = i.dataset.acct; bankQ[a] = i.value;
+    const q = String(i.value || '').toLowerCase().replace(/[\s,]/g, '');
+    $$('tr[data-bacct="' + a + '"]', root).forEach(tr => { tr.style.display = !q || String(tr.getAttribute('data-bq')).indexOf(q) >= 0 ? '' : 'none'; }); });
   root.addEventListener('input', e => { const i = e.target; if (!i || i.id !== 'dues-q') return; duesQ = i.value; const q = qNorm(duesQ);
     $$('tr[data-q]', root).forEach(tr => { tr.style.display = !q || tr.getAttribute('data-q').indexOf(q) >= 0 ? '' : 'none'; }); });
   /* 찬조·성금기탁 입력: 회원명·회사명 자동완성 + 금액/물품 전환 */
@@ -3723,7 +3726,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       : inv2(iv) ? '<span class="chip warn" title="신청일 ' + esc(iv.reqAt) + '">잔액 계산서 신청됨</span>'
       : iv.h1 < today() ? '<button type="button" class="btn line xs" data-invreq2="1" title="나머지 회비를 내신 뒤, 그 금액으로 계산서를 한 장 더 받으실 때 누르세요">+ 잔액 계산서 신청</button>' : '';
     return '<div class="inv-wrap"><div class="inv-card inv-row' + (iv.h1 ? ' done' : iv.req ? ' on' : '') + '"><b class="inv-t">🧾 ' + duesYear + '년 계산서</b>'
-      + (iv.h1 ? '<button type="button" class="chip inv-ok" data-invdt="' + esc(iv.h1) + '" title="발급일 ' + esc(iv.h1) + '">' + (two ? '1차 ' : '') + '발급완료</button>' + c2
+      + (iv.h1 ? (iv.h2 ? '' : '<button type="button" class="chip inv-ok" data-invdt="' + esc(iv.h1) + '" title="발급일 ' + esc(iv.h1) + '">' + (two ? '1차 ' : '') + '발급완료</button>') + c2
                : '<label class="inv-ck"><input type="checkbox" data-invck="me"' + (iv.req ? ' checked' : '') + (past ? ' disabled' : '') + '> 발급 신청</label>') + '</div></div>';
   }
   function invAdm(all){
@@ -3735,10 +3738,10 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     if (iv.h1) {
       const p2 = inv2(iv), dd = duesOf(r), more = p2 || iv.h2 || dd.note || dst(+dd.paid || 0, dd)[0] === 'part';
       const c1 = '<button type="button" class="chip inv-ok" data-invedit="' + r + '" data-k="h1" title="1차 발급일 ' + esc(iv.h1) + ' (PC에서 누르면 수정)">' + (iv.h2 || p2 ? '1차 ' : '') + '발급완료</button>';
-      const c2 = iv.h2 ? '<button type="button" class="chip inv-ok" data-invedit="' + r + '" data-k="h2" title="2차 발급일 ' + esc(iv.h2) + ' (PC에서 누르면 수정)">2차 발급완료</button>'
+      const c2 = iv.h2 ? '<button type="button" class="chip inv-ok" data-invedit="' + r + '" data-k="h2" title="1차 발급일 ' + esc(iv.h1) + ' · 2차(최종) 발급일 ' + esc(iv.h2) + ' (PC에서 누르면 2차 발급일 수정)">2차 발급완료</button>'
         : p2 ? '<button type="button" class="chip warn" data-inv2x="' + r + '" title="회원 잔액 신청일 ' + esc(iv.reqAt) + ' · 두 번 누르면 신청 취소">잔액 신청</button><input type="date" class="ein ivdt" data-invd="' + r + '" data-k="h2" title="2차 발급일을 넣으면 2차 발급완료로 바뀝니다">'
         : more ? '<button type="button" class="btn line xs" data-invedit="' + r + '" data-k="h2" title="잔액을 받아 계산서를 한 번 더 발급했을 때 2차 발급일 입력 (PC)">+2차</button>' : '';
-      return '<td class="c inv"><div class="ivr">' + c1 + c2 + '</div></td>';
+      return '<td class="c inv"><div class="ivr">' + (iv.h2 ? c2 : c1 + c2) + '</div></td>';   /* 2026-12-28 최종(2차) 발급 뒤에는 마지막 회차만 */
     }
     return '<td class="c inv"><div class="ivr"><label class="inv-ck sm" title="계산서 신청"><input type="checkbox" data-invck="' + r + '"' + (iv.req ? ' checked' : '') + '> 신청</label>'
       + (iv.req ? '<input type="date" class="ein ivdt" data-invd="' + r + '" data-k="h1" title="발급일을 넣으면 발급완료로 바뀝니다">' : '') + '</div></td>';
@@ -3761,7 +3764,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   /* ===== 통장 입출금 (정기모임 club / 골프 golf) — 0원에서 시작해 누적 잔액 계산 ===== */
   const BANK_CAT = { club:{ 입금:['회비','찬조금','성금기탁','기존 통장 이관','이자','골프 대납 정산','기타 입금'], 출금:['정기모임','경조사','임원진 모임','선물·행사품','불우이웃돕기','대외활동','골프 대납','수수료','기타 지출'] },
                      golf:{ 입금:['회비','찬조금','이자','기존 골프 자금','기타 입금'], 출금:['라운딩 비용','식대','캐디피 지원','골프공 지원','시상·찬조','정기모임 통장 정산','반환','수수료','기타 지출'] } };
-  let bankF = { club:'', golf:'' }, golfY = '', bkEdit = '', gfEdit = '';   /* bkEdit·gfEdit: 지금 고치고 있는 통장·찬조금 줄 */
+  let bankF = { club:'', golf:'' }, bankQ = { club:'', golf:'' }, golfY = '', bkEdit = '', gfEdit = '';   /* bkEdit·gfEdit: 지금 고치고 있는 통장·찬조금 줄 */
   function bankAll(acct){
     let bal = 0;
     /* 은행 순서: 날짜 → 거래 시간 → (같은 시각이면 은행 잔액 흐름) → 순번. 화면은 이것을 뒤집어 최신 거래가 위 */
@@ -3775,12 +3778,16 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     const all = bankAll(acct), ys = String(y), inY = all.filter(x => String(x.date).indexOf(ys) === 0), upto = all.filter(x => String(x.date).slice(0,4) <= ys);
     return { list: inY, inn: inY.reduce((s,x) => s + (+x.inn || 0), 0), out: inY.reduce((s,x) => s + (+x.out || 0), 0), end: upto.length ? upto[upto.length - 1].run : 0, last: upto.length ? String(upto[upto.length - 1].date).slice(0, 10) : '' };
   }
+  /* 2026-12-28 입출금내역 검색: 일자·내용·보낸분·분류·금액 (쉼표·띄어쓰기 무시) */
+  const bqNorm = t => String(t || '').toLowerCase().replace(/[\s,]/g, '');
+  const bqKey = x => bqNorm([x.date, x.desc, x.who, x.cat, +x.inn || '', +x.out || ''].join(' '));
   function ledger(acct, y){
     const A = can(acct === 'golf' ? 'golfDues' : 'dues'), all = bankAll(acct), f = bankF[acct];
     const list = all.filter(x => (!y || String(x.date).indexOf(String(y)) === 0) && (!f || (f === '입금' ? +x.inn : f === '출금' ? +x.out : x.cat === f))).reverse();
     const cats = BANK_CAT[acct];
     return '<div class="m-tool"><select class="m-inp bank-f" data-acct="' + acct + '" style="flex:0 1 200px"><option value="">전체 (' + (y ? y + '년 ' : '') + all.filter(x => !y || String(x.date).indexOf(String(y)) === 0).length + '건)</option><option' + (f === '입금' ? ' selected' : '') + '>입금</option><option' + (f === '출금' ? ' selected' : '') + '>출금</option>'
-        + cats.입금.concat(cats.출금).map(c => '<option' + (f === c ? ' selected' : '') + '>' + c + '</option>').join('') + '</select></div>'
+        + cats.입금.concat(cats.출금).map(c => '<option' + (f === c ? ' selected' : '') + '>' + c + '</option>').join('') + '</select>'
+        + '<input class="m-inp bank-q" data-acct="' + acct + '" type="search" placeholder="🔍 내용·분류·금액·날짜 검색" value="' + esc(bankQ[acct] || '') + '" style="flex:0 1 300px"></div>'
       + (A ? '<div class="admin-box row-add bank-add"><input class="ein" type="date" id="bk-date-' + acct + '"><select class="ein" id="bk-kind-' + acct + '"><option>출금</option><option>입금</option></select><select class="ein" id="bk-cat-' + acct + '">' + cats.출금.concat(cats.입금).map(c => '<option>' + c + '</option>').join('') + '</select><input class="ein" id="bk-desc-' + acct + '" placeholder="내용 (예: 6월 정기모임 식대)"><input class="ein" id="bk-amt-' + acct + '" inputmode="numeric" placeholder="금액"><button type="button" class="btn sm" data-bkadd="' + acct + '">추가</button></div>'
         + '<label class="bk-drop" data-bkdrop="' + acct + '" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-4px 0 14px;padding:12px 16px;border:2px dashed #9fcbad;border-radius:10px;cursor:pointer;font-size:14.5px;color:#22513a"><b>📥 은행 거래내역 파일(엑셀)을 여기로 끌어다 놓으세요</b><span class="sub">또는 눌러서 파일 선택 · 은행 내역 기준으로 새 거래는 추가, 직접 입력·중복은 은행대로 정리됩니다</span><b class="bk-st" style="color:#b45309;margin-left:auto"></b><input type="file" hidden accept=".xls,.xlsx,.csv" data-bkfile="' + acct + '"></label>' : '')
       + (list.length ? '<div class="m-tbl tight bank cmp"><table><thead><tr><th>일자</th><th>내용</th><th>분류</th><th class="y-num">입금</th><th class="y-num">출금</th><th class="y-num">잔액</th>' + (A ? '<th></th>' : '') + '</tr></thead><tbody>'
@@ -3789,7 +3796,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
           + '<td><select class="ein" id="be-cat">' + (cats.입금.concat(cats.출금).indexOf(x.cat) < 0 && x.cat ? '<option selected>' + esc(x.cat) + '</option>' : '') + cats.입금.concat(cats.출금).map(c => '<option' + (c === x.cat ? ' selected' : '') + '>' + c + '</option>').join('') + '</select></td>'
           + '<td colspan="2"><div style="display:flex;gap:6px;justify-content:flex-end"><select class="ein" id="be-kind" style="width:76px"><option' + (+x.inn ? ' selected' : '') + '>입금</option><option' + (+x.inn ? '' : ' selected') + '>출금</option></select><input class="ein" id="be-amt" inputmode="numeric" value="' + won(+x.inn || +x.out) + '" style="width:120px;text-align:right"></div></td>'
           + '<td class="y-num"><b>' + won(x.run) + '</b></td><td class="nowrap"><button type="button" class="btn sm" data-bksave="' + esc(x.id) + '">저장</button> <button type="button" class="btn line xs" data-bkcancel="1">취소</button></td></tr>'
-          : '<tr><td class="nowrap">' + esc(x.date) + '</td><td>' + esc(x.desc || x.who) + (x.who && x.desc && x.desc !== x.who ? '<span class="sub">' + esc(x.who) + '</span>' : '') + (x.manual && isNew('dues', x.createdAt) ? NEW : '') + '</td>'
+          : '<tr data-bacct="' + acct + '" data-bq="' + esc(bqKey(x)) + '"' + (bankQ[acct] && bqKey(x).indexOf(bqNorm(bankQ[acct])) < 0 ? ' style="display:none"' : '') + '><td class="nowrap">' + esc(x.date) + '</td><td>' + esc(x.desc || x.who) + (x.who && x.desc && x.desc !== x.who ? '<span class="sub">' + esc(x.who) + '</span>' : '') + (x.manual && isNew('dues', x.createdAt) ? NEW : '') + '</td>'
           + '<td><span class="chip ' + (+x.inn ? 'ok' : 'role') + '">' + esc(x.cat || '') + '</span></td><td class="y-num in">' + (+x.inn ? won(x.inn) : '') + '</td><td class="y-num out">' + (+x.out ? won(x.out) : '') + '</td><td class="y-num"><b>' + won(x.run) + '</b></td>'
           + (A ? '<td class="nowrap"><button type="button" class="btn line xs" data-bkedit="' + esc(x.id) + '">수정</button> ' + (x.manual ? '<button type="button" class="btn line xs" data-del="bankDel" data-id="' + esc(x.id) + '">삭제</button>' : '<span class="sub" title="은행 거래내역에서 가져온 줄">은행</span>') + '</td>' : '') + '</tr>').join('')
         + '</tbody></table></div>' : empty((y ? y + '년 ' : '') + '입출금 내역이 없습니다'));
@@ -3820,7 +3827,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     const list = all.filter(m => !duesF || (duesF === 'inv' ? !!invOf(m.row).req : null) || dst(+duesOf(m.row).paid || 0, duesOf(m.row))[0] === duesF);
     if (duesView === 'hist') return vDuesHist();
     const cy = new Date().getFullYear();
-    return bar(DSEC.find(d => d[0] === duesSec)[1], duesSec === 'spon' ? duesYear + '년 찬조 내역입니다. 현금과 물품 찬조를 함께 기록합니다. ' + (A ? '아래에서 추가·삭제합니다.' : '') : duesSec === 'dona' ? duesYear + '년 성금기탁(불우이웃돕기 후원) 내역입니다. ' + (A ? '아래에서 추가·삭제합니다.' : '') : duesSec === 'bank' ? duesYear + '년 통장 입출금 내역입니다. ' + (A ? '새 거래는 아래 입력줄로 추가합니다.' : '') : (duesYear === cy ? '올해(' + cy + '년) 납부 현황입니다. ' : duesYear + '년 납부 현황입니다. ') + (A ? '전액 냈으면 [완납]만 누르면 바로 저장됩니다. 나눠 내면 납부액에 지금까지 낸 총액(또는 +이번 금액, 예: +200000)을 넣고 [저장] — 낸 날짜·금액이 ※로 쌓입니다.' : ''),
+    return bar(DSEC.find(d => d[0] === duesSec)[1], duesSec === 'spon' ? duesYear + '년 찬조 내역입니다. 현금과 물품 찬조를 함께 기록합니다. ' + (A ? '아래에서 추가·삭제합니다.' : '') : duesSec === 'dona' ? duesYear + '년 성금기탁(불우이웃돕기 후원) 내역입니다. ' + (A ? '아래에서 추가·삭제합니다.' : '') : duesSec === 'bank' ? duesYear + '년 통장 입출금 내역입니다. ' + (A ? '새 거래는 아래 입력줄로 추가합니다.' : '') : (duesYear === cy ? '올해(' + cy + '년) 납부 현황입니다. ' : duesYear + '년 납부 현황입니다. ') + (A ? '납부액·납부일을 넣고 [저장]을 누르면 저장됩니다. 나눠 내면 납부액에 지금까지 낸 총액(또는 +이번 금액, 예: +200000)을 넣고 [저장] — 낸 날짜·금액이 ※로 쌓입니다.' : ''),
         '<div class="m-right"><div class="seg"><button type="button" data-dv="year" aria-pressed="true">' + duesYear + '년</button><button type="button" data-dv="hist" aria-pressed="false">연도별 내역</button></div>'
         + '<select class="m-inp" id="dues-year" style="flex:0 1 110px" aria-label="연도 선택">' + yrs.map(y => '<option value="' + y + '"' + (y === duesYear ? ' selected' : '') + '>' + y + '년</option>').join('') + '</select></div>')
       + '<div class="dsec-nav" role="tablist">' + DSEC.map(d => '<button type="button" data-dsec="' + d[0] + '" aria-pressed="' + (duesSec === d[0]) + '">' + d[1] + '</button>').join('') + '</div>'
@@ -3841,7 +3848,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
           return '<tr data-q="' + esc(dq) + '"' + (duesQ && dq.indexOf(qNorm(duesQ)) < 0 ? ' style="display:none"' : '') + (m.former ? ' class="fmr"' : '') + '><td><b>' + esc(m.name) + '</b>' + (m.former ? ' ' + FMR : '') + '</td><td class="co">' + esc(m.company) + '</td><td class="c">' + won(fee) + '</td>'
           + (A ? '<td class="c pd"><input class="ein y-num" id="dp' + m.row + '" inputmode="numeric" data-comma="1" value="' + won(+d.paid || 0) + '">' + nt + '</td><td class="c"><input class="ein" type="date" id="dd' + m.row + '" value="' + esc(d.date) + '"></td>'
                : '<td class="c pd">' + won(d.paid) + nt + '</td><td class="c">' + esc(d.date || '-') + '</td>')
-          + '<td class="c"><span class="chip ' + s[1] + '">' + s[2] + '</span>' + (!A && d.full ? '<span class="sub mid-s">중간 입회</span>' : '') + '</td>' + (A ? invCell(m) + '<td class="c nowrap act"><label class="mid" title="연회비보다 적게 내도 납부 완료로 봅니다"><input type="checkbox" id="df' + m.row + '"' + (d.full ? ' checked' : '') + '> 중간 입회</label><button type="button" class="btn line xs" data-full="' + m.row + '" title="연회비 ' + won(D.fee) + '원 전액 납부로 바로 저장합니다">완납</button><button type="button" class="btn xs" data-dsave="' + m.row + '" title="입력한 납부액·날짜로 저장 (분납: 지금까지 낸 총액 또는 +이번 금액)">저장</button></td>' : '') + '</tr>'; }).join('')
+          + '<td class="c"><span class="chip ' + s[1] + '">' + s[2] + '</span>' + (!A && d.full ? '<span class="sub mid-s">중간 입회</span>' : '') + '</td>' + (A ? invCell(m) + '<td class="c nowrap act"><label class="mid" title="연회비보다 적게 내도 납부 완료로 봅니다"><input type="checkbox" id="df' + m.row + '"' + (d.full ? ' checked' : '') + '> 중간 입회</label><button type="button" class="btn xs" data-dsave="' + m.row + '" title="입력한 납부액·날짜로 저장 (분납: 지금까지 낸 총액 또는 +이번 금액)">저장</button></td>' : '') + '</tr>'; }).join('')
         + '</tbody></table></div>' : empty('정회원이 없습니다', '회원이 승인되면 납부 현황이 나타납니다.'))
       ));
   }
