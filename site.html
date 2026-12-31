@@ -477,7 +477,20 @@
 @media (max-width:640px){#yceo-m .plist .ph{display:none}#yceo-m .plist .pr{grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"d a v f" "t t t t";gap:4px 10px;padding:12px 14px!important}#yceo-m .plist .pd{grid-area:d}#yceo-m .plist .pa{grid-area:a}#yceo-m .plist .pf{grid-area:f}#yceo-m .plist .pv{grid-area:v}#yceo-m .plist .pv i{display:inline}#yceo-m .plist .pt{grid-area:t}#yceo-m .plist .pt b{white-space:normal;display:inline;max-width:none}}
 #yceo-mv .post-body{white-space:pre-wrap;font-size:17px;margin:4px 0 16px}#yceo-mv .post-body a.post-link{color:#1b6fd1;text-decoration:underline;word-break:break-all}
 #yceo-mv .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
-#yceo-mv .gimg img{width:100%;border-radius:8px;border:1px solid var(--line)}
+#yceo-mv .gimg img{width:100%;border-radius:8px;border:1px solid var(--line);cursor:zoom-in}
+#yceo-mv .viewer img{cursor:zoom-in}
+/* 2026-12-31 게시판·임원진 게시판 글 보기: 버튼 작게, 등록(초록)·수정(파랑) 색 구분 */
+#yceo-mv .cmt-new .btn.btn,#yceo-mv .foot .btn.btn[data-pdel],#yceo-mv .foot .btn.btn[data-pedit]{padding:6px 14px!important;font-size:14px!important;border-radius:7px!important;line-height:1.4!important}
+#yceo-mv .cmt-new .btn.btn{background:#2f8a4a!important;color:#fff!important}
+#yceo-mv .foot .btn.btn[data-pedit]{background:#1f6fb2!important;color:#fff!important}#yceo-mv .foot .btn.btn[data-pedit]:hover{background:#185a92!important}
+/* 2026-12-31 첨부 사진 크게 보기 */
+#yceo-zoom{position:fixed;inset:0;z-index:2147483200;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;overflow:auto;touch-action:pinch-zoom pan-x pan-y}
+#yceo-zoom[hidden]{display:none}
+#yceo-zoom img{max-width:96vw;max-height:92vh;object-fit:contain;border-radius:4px;cursor:zoom-in;background:#fff}
+#yceo-zoom.full{display:block}
+#yceo-zoom.full img{max-width:none;max-height:none;width:auto;cursor:zoom-out;margin:20px auto;display:block}
+#yceo-zoom .zx{position:fixed;top:12px;right:12px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:26px;line-height:44px;cursor:pointer;z-index:1}
+#yceo-zoom .zt{position:fixed;left:0;right:0;bottom:14px;text-align:center;color:#ddd;font-size:13px;pointer-events:none}
 #yceo-mv .filelist{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 #yceo-mv .filelist .f{display:inline-flex;gap:6px;align-items:center;background:var(--ground);border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:14px}
 #yceo-mv .btn.sm{padding:4px 10px!important;font-size:13px!important}
@@ -3410,6 +3423,18 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       target.innerHTML = /^image\//.test(res.type) ? '<img src="' + url + '" alt="' + esc(res.name) + '">' : '<iframe src="' + url + '" title="' + esc(res.name) + '"></iframe><p><a href="' + url + '" target="_blank" rel="noopener">새 창에서 열기</a></p>';
     });
   }
+
+  /* 2026-12-31 첨부 사진 크게 보기: 게시판·임원진 게시판 등 보기 창의 사진을 누르면 화면 가득 → 사진을 한 번 더 누르면 원래 크기(확대), 바깥·× 누르면 닫기 */
+  (function(){
+    let z = document.getElementById('yceo-zoom');
+    if (!z) { z = document.createElement('div'); z.id = 'yceo-zoom'; z.hidden = true; z.setAttribute('role', 'dialog'); z.setAttribute('aria-modal', 'true');
+      z.innerHTML = '<button type="button" class="zx" aria-label="닫기">×</button><img alt=""><div class="zt">사진을 누르면 확대 · 바깥을 누르면 닫기</div>'; document.body.appendChild(z); }
+    const im = z.querySelector('img'), close = () => { z.hidden = true; z.classList.remove('full'); im.removeAttribute('src'); };
+    z.addEventListener('click', e => { if (e.target === im) { z.classList.toggle('full'); return; } close(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !z.hidden) { e.stopPropagation(); close(); } }, true);
+    document.addEventListener('click', e => { const t = e.target; if (!t || t.tagName !== 'IMG' || !t.closest || !t.closest('#yceo-mv .gimg, #yceo-mv .viewer')) return;
+      e.preventDefault(); im.src = t.src; z.classList.remove('full'); z.hidden = false; z.scrollTop = 0; });
+  })();
 
   /* ================= 보기 창 ================= */
   let mv = document.getElementById('yceo-mv');
