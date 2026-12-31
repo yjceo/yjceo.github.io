@@ -480,8 +480,9 @@
 #yceo-mv .gimg img{width:100%;border-radius:8px;border:1px solid var(--line);cursor:zoom-in}
 #yceo-mv .viewer img{cursor:zoom-in}
 /* 2026-12-31 게시판·임원진 게시판 글 보기: 버튼 작게, 등록(초록)·수정(파랑) 색 구분 */
-#yceo-mv .cmt-new .btn.btn,#yceo-mv .foot .btn.btn[data-pdel],#yceo-mv .foot .btn.btn[data-pedit]{padding:6px 14px!important;font-size:14px!important;border-radius:7px!important;line-height:1.4!important}
-#yceo-mv .cmt-new .btn.btn{background:#2f8a4a!important;color:#fff!important}
+#yceo-mv .foot .btn.btn#cm-go,#yceo-mv .foot .btn.btn[data-pdel],#yceo-mv .foot .btn.btn[data-pedit]{padding:6px 14px!important;font-size:14px!important;border-radius:7px!important;line-height:1.4!important;flex:0 0 auto;white-space:nowrap}
+#yceo-mv .foot .btn.btn#cm-go{background:#2f8a4a!important;color:#fff!important}
+#yceo-mv .foot.pf{flex-wrap:nowrap;margin-top:10px;gap:6px}#yceo-mv .foot.pf .note{flex:1 1 auto;min-width:0;font-size:13px}
 #yceo-mv .foot .btn.btn[data-pedit]{background:#1f6fb2!important;color:#fff!important}#yceo-mv .foot .btn.btn[data-pedit]:hover{background:#185a92!important}
 /* 2026-12-31 첨부 사진 크게 보기 */
 #yceo-zoom{position:fixed;inset:0;z-index:2147483200;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;overflow:auto;touch-action:pinch-zoom pan-x pan-y}
@@ -2755,7 +2756,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
   const byOfficer = (a,b) => titleRank(a) - titleRank(b) || String(a.name).localeCompare(String(b.name), 'ko', { numeric:true });
   let tok = ss.get('yceo_tok'), role = ss.get('yceo_role'), D = null, tab = ls.get('yceo_mtab', 'board'), area = ss.get('yceo_area') || '';
   const seen = ls.get('yceo_seen', {}), weekAgo = Date.now() - 7*864e5;
-  const isNew = (t, at) => at && at > (seen[t] || weekAgo);
+  const isNew = (t, at) => at && at > Math.max(seen[t] || 0, Date.now() - 7*864e5);   /* 2026-12-31 등록 후 7일 지나면 NEW 안 보임 (앱을 켜 둔 휴대폰도 지금 시각 기준) */
   const NEW = '<span class="new">NEW</span>';
   const pad = n => String(n).padStart(2, '0');
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()); };
@@ -3713,7 +3714,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
     return '<div class="cmts" id="p-cmts"><h4>댓글 <span>' + cm.length + '</span></h4>'
       + (cm.length ? cm.map(c => '<div class="cmt"><div class="cm-h"><b>' + esc(c.author) + '</b>' + (c.company ? '<span class="cm-co">' + esc(c.company) + '</span>' : '') + '<span class="cm-dt">' + cmDt(c.createdAt) + '</span>'
           + (+c.row === meRow || A ? '<button type="button" class="cm-del" data-cdel="' + esc(c.id) + '">삭제</button>' : '') + '</div><p>' + linkify(esc(c.body)) + '</p></div>').join('') : '<p class="cmt-none">아직 댓글이 없습니다. 첫 댓글을 남겨 주세요.</p>')
-      + '<div class="cmt-new"><textarea class="ein" id="cm-b" rows="2" maxlength="1000" placeholder="댓글을 입력해 주세요"></textarea><button type="button" class="btn" id="cm-go">등록</button></div></div>';
+      + '<div class="cmt-new"><textarea class="ein" id="cm-b" rows="2" maxlength="1000" placeholder="댓글을 입력해 주세요"></textarea></div></div>';   /* 2026-12-31 [등록]은 아래 버튼 줄로 (등록·수정·삭제 한 줄) */
   }
   function wirePost(p, ex){
     const key = (ex ? 'x' : 'p') + p.id;
@@ -3738,7 +3739,7 @@ function yceoMembers(root, ENDPOINT, LOGO, onRole){
       + (imgs.length ? '<div class="gallery">' + imgs.map((f,i) => '<div class="gimg" id="pg' + i + '"></div>').join('') + '</div>' : '')
       + (oth.length ? '<div class="filelist">' + oth.map((f,i) => '<button type="button" class="doc" data-pf="' + i + '">📎 ' + esc(f.name) + '</button>').join('') + '</div>' : '')
       + cmtBox(p, A)
-      + '<div class="foot"><span class="note"></span>' + (A || MY ? '<button type="button" class="btn line" data-pdel>삭제</button><button type="button" class="btn" data-pedit>수정</button>' : '') + '</div>');
+      + '<div class="foot pf"><span class="note"></span><button type="button" class="btn" id="cm-go">등록</button>' + (A || MY ? '<button type="button" class="btn" data-pedit>수정</button><button type="button" class="btn line" data-pdel>삭제</button>' : '') + '</div>');
     wirePost(p, ex);
     imgs.forEach((f,i) => loadFile({ kind:FK, id:f.id }, mv.querySelector('#pg' + i)));
     $$('[data-pf]', mv).forEach(x => x.addEventListener('click', () => { const f = oth[+x.getAttribute('data-pf')]; openV(top('📎 ' + esc(f.name)) + '<div class="viewer" id="mv-view"></div>'); loadFile({ kind:FK, id:f.id }, mv.querySelector('#mv-view')); }));
